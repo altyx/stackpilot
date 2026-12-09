@@ -8,6 +8,7 @@ import { SettingsNavRow } from '../../src/components/SettingsNavRow';
 import { SettingsSelect } from '../../src/components/SettingsSelect';
 import { Section } from '../../src/components/Section';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../src/auth/AuthContext';
 import type { TFunction } from 'i18next';
 import { LANGUAGES } from '../../src/i18n';
 import { SOURCE_CODE_URL } from '../../src/legal/publisher';
@@ -21,10 +22,23 @@ export default function SettingsScreen() {
   const styles = useStyles();
   const { t } = useTranslation();
   const { settings, update } = useSettings();
+  const { servers } = useAuth();
   const router = useRouter();
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <Section title={t('settings.servers')}>
+        <Card style={styles.card}>
+          <SettingsNavRow
+            icon="server-outline"
+            label={t('servers.title')}
+            hint={t('servers.count', { count: servers.length })}
+            first
+            onPress={() => router.push('/servers')}
+          />
+        </Card>
+      </Section>
+
       <Section title={t('settings.appearance')}>
         <Card style={styles.card}>
           {APPEARANCES.map((appearance, index) => (

@@ -127,6 +127,35 @@ function isDuplicate(containerId, key) {
   return false;
 }
 
+/**
+ * Portainer's `InstanceID`, sent with each alert: the app knows several
+ * servers, by the address the phone uses, which is rarely the one this
+ * service reaches Portainer by. Null until `/api/status` has answered; an
+ * alert without it opens on the app's current server.
+ */
+let instanceId = null;
+
+async function resolveInstanceId() {
+  if (instanceId) return;
+  try {
+    const response = await get(`${config.portainerUrl}/api/status`);
+    const body = await readAll(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw new Error(`HTTP ${response.statusCode}`);
+    }
+    const status = JSON.parse(body);
+    if (typeof status.InstanceID === 'string' && status.InstanceID) {
+      instanceId = status.InstanceID;
+      console.log(`Portainer instance ${instanceId}.`);
+    }
+  } catch (error) {
+    console.error(
+      `Cannot read the Portainer instance id (${describeConnectionError(error)}): ` +
+        'alerts will open on the server currently selected in the app.',
+    );
+  }
+}
+
 async function push(alert, containerId) {
   const messages = config.pushTokens.map((to) => ({
     to,
@@ -136,6 +165,7 @@ async function push(alert, containerId) {
     priority: 'high',
     channelId: 'containers',
     data: {
+      ...(instanceId ? { instanceId } : {}),
       endpointId: config.endpointId,
       containerId,
       containerName: alert.name,
@@ -170,13 +200,13 @@ function eventsUrl() {
 }
 
 /**
- * The stream goes through `node:https` rather than `fetch`, so TLS
- * verification is only relaxed on this connection. `NODE_TLS_REJECT_UNAUTHORIZED=0`
+ * Requests to Portainer go through `node:https` rather than `fetch`, so TLS
+ * verification is only relaxed on these connections. `NODE_TLS_REJECT_UNAUTHORIZED=0`
  * would relax it for the whole process, including the push to Expo, which
  * crosses the Internet.
  */
-function openEventStream() {
-  const url = new URL(eventsUrl());
+function get(rawUrl) {
+  const url = new URL(rawUrl);
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const request = client.request(
@@ -190,6 +220,10 @@ function openEventStream() {
     request.on('error', reject);
     request.end();
   });
+}
+
+function openEventStream() {
+  return get(eventsUrl());
 }
 
 const TLS_ERRORS = new Set([
@@ -224,6 +258,7 @@ async function readAll(stream) {
 }
 
 async function consumeEvents() {
+  await resolveInstanceId();
   let response;
   try {
     response = await openEventStream();

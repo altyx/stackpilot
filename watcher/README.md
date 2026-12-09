@@ -31,6 +31,16 @@ The same alert for the same container is not repeated within
 `DEDUPE_SECONDS`, otherwise a container stuck in a restart loop would flood the
 phone.
 
+## Several Portainer servers
+
+The app can be signed in to several Portainer servers. Each alert carries the
+instance id Portainer reports on `/api/status`, read when the service starts:
+tapping the alert opens the container on the server it comes from, whatever
+the address the phone uses to reach it. If that id can't be read, the alert
+opens on the server currently selected in the app.
+
+To watch environments on several servers, run one service per server.
+
 ## Configuration
 
 Start from [`.env.example`](.env.example):

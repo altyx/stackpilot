@@ -57,31 +57,49 @@ function requireSession(session: Session | null): Session {
   return session;
 }
 
-export const queryKeys = {
-  endpoints: ['endpoints'] as const,
-  containers: (endpointId: number) => ['containers', endpointId] as const,
-  container: (endpointId: number, containerId: string) =>
-    ['container', endpointId, containerId] as const,
-  logs: (endpointId: number, containerId: string, rangeKey?: string) =>
-    rangeKey === undefined
-      ? (['logs', endpointId, containerId] as const)
-      : (['logs', endpointId, containerId, rangeKey] as const),
-  imageStatus: (endpointId: number, containerId: string) =>
-    ['imageStatus', endpointId, containerId] as const,
-  images: (endpointId: number) => ['images', endpointId] as const,
-  volumes: (endpointId: number) => ['volumes', endpointId] as const,
-  networks: (endpointId: number) => ['networks', endpointId] as const,
-  stacks: (endpointId: number) => ['stacks', endpointId] as const,
-  stackFile: (stackId: number) => ['stackFile', stackId] as const,
-  stackImageStatus: (stackId: number) => ['stackImageStatus', stackId] as const,
-  dockerInfo: (endpointId: number) => ['dockerInfo', endpointId] as const,
-  diskUsage: (endpointId: number) => ['diskUsage', endpointId] as const,
-  containerStats: (endpointId: number, containerIds: string) =>
-    ['containerStats', endpointId, containerIds] as const,
-};
+/**
+ * Query keys of one instance. Every key starts with the instance address:
+ * environment and stack ids repeat from one Portainer to the next, and a
+ * server's data must never show under another. Signing out of a server drops
+ * everything under its prefix.
+ */
+export function queryKeysFor(baseUrl: string) {
+  return {
+    endpoints: [baseUrl, 'endpoints'] as const,
+    containers: (endpointId: number) => [baseUrl, 'containers', endpointId] as const,
+    /** Prefix of every container inspect of an environment. */
+    containerAll: (endpointId: number) => [baseUrl, 'container', endpointId] as const,
+    container: (endpointId: number, containerId: string) =>
+      [baseUrl, 'container', endpointId, containerId] as const,
+    logs: (endpointId: number, containerId: string, rangeKey?: string) =>
+      rangeKey === undefined
+        ? ([baseUrl, 'logs', endpointId, containerId] as const)
+        : ([baseUrl, 'logs', endpointId, containerId, rangeKey] as const),
+    imageStatus: (endpointId: number, containerId: string) =>
+      [baseUrl, 'imageStatus', endpointId, containerId] as const,
+    images: (endpointId: number) => [baseUrl, 'images', endpointId] as const,
+    volumes: (endpointId: number) => [baseUrl, 'volumes', endpointId] as const,
+    networks: (endpointId: number) => [baseUrl, 'networks', endpointId] as const,
+    stacks: (endpointId: number) => [baseUrl, 'stacks', endpointId] as const,
+    stackFile: (stackId: number) => [baseUrl, 'stackFile', stackId] as const,
+    stackImageStatus: (stackId: number) => [baseUrl, 'stackImageStatus', stackId] as const,
+    dockerInfo: (endpointId: number) => [baseUrl, 'dockerInfo', endpointId] as const,
+    diskUsage: (endpointId: number) => [baseUrl, 'diskUsage', endpointId] as const,
+    /** Prefix of every stats reading of an environment. */
+    containerStatsAll: (endpointId: number) => [baseUrl, 'containerStats', endpointId] as const,
+    containerStats: (endpointId: number, containerIds: string) =>
+      [baseUrl, 'containerStats', endpointId, containerIds] as const,
+  };
+}
+
+/** The connected session, with the query keys of its instance. */
+export function useApi() {
+  const { session } = useAuth();
+  return { session, queryKeys: queryKeysFor(session?.baseUrl ?? '') };
+}
 
 export function useEndpoints() {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.endpoints,
     queryFn: () => listEndpoints(requireSession(session)),
@@ -96,7 +114,7 @@ export function useEndpoints() {
  * the status route doesn't exist.
  */
 export function useImageIndicatorEnabled(endpointId: number): boolean {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const { data } = useQuery({
     queryKey: queryKeys.endpoints,
     queryFn: () => listEndpoints(requireSession(session)),
@@ -108,7 +126,7 @@ export function useImageIndicatorEnabled(endpointId: number): boolean {
 }
 
 export function useContainers(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   // Images and volumes also read this query: the interval set in settings
   // therefore applies to all three screens.
   const { settings } = useSettings();
@@ -121,7 +139,7 @@ export function useContainers(endpointId: number) {
 }
 
 export function useImages(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.images(endpointId),
     queryFn: () => listImages(requireSession(session), endpointId),
@@ -130,7 +148,7 @@ export function useImages(endpointId: number) {
 }
 
 export function useVolumes(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.volumes(endpointId),
     queryFn: () => listVolumes(requireSession(session), endpointId),
@@ -139,7 +157,7 @@ export function useVolumes(endpointId: number) {
 }
 
 export function useNetworks(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.networks(endpointId),
     queryFn: () => listNetworks(requireSession(session), endpointId),
@@ -148,7 +166,7 @@ export function useNetworks(endpointId: number) {
 }
 
 export function useStacks(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.stacks(endpointId),
     queryFn: () => listStacks(requireSession(session), endpointId),
@@ -157,7 +175,7 @@ export function useStacks(endpointId: number) {
 }
 
 export function useStackFile(stackId: number | null) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.stackFile(stackId ?? 0),
     queryFn: () => fetchStackFile(requireSession(session), stackId ?? 0),
@@ -166,7 +184,7 @@ export function useStackFile(stackId: number | null) {
 }
 
 export function useContainer(endpointId: number, containerId: string) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.container(endpointId, containerId),
     queryFn: () => inspectContainer(requireSession(session), endpointId, containerId),
@@ -184,7 +202,7 @@ export function useStopVerdicts(
   endpointId: number,
   containers: ContainerSummary[],
 ): ReadonlyMap<string, boolean> {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQueries({
     queries: containers.map((container) => ({
       queryKey: queryKeys.container(endpointId, container.Id),
@@ -204,7 +222,7 @@ export function useStopVerdicts(
 }
 
 export function useImageStatus(endpointId: number, containerId: string) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const enabled = useImageIndicatorEnabled(endpointId);
   return useQuery({
     queryKey: queryKeys.imageStatus(endpointId, containerId),
@@ -220,7 +238,7 @@ export function useImageStatus(endpointId: number, containerId: string) {
 }
 
 export function useRemoveImage(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ imageId, force }: { imageId: string; force: boolean }) =>
@@ -233,7 +251,7 @@ export function useRemoveImage(endpointId: number) {
 }
 
 export function usePruneImages(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (scope: ImagePruneScope) => pruneImages(requireSession(session), endpointId, scope),
@@ -244,7 +262,7 @@ export function usePruneImages(endpointId: number) {
 }
 
 export function useRemoveVolume(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => removeVolume(requireSession(session), endpointId, name),
@@ -256,7 +274,7 @@ export function useRemoveVolume(endpointId: number) {
 }
 
 export function usePruneVolumes(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (scope: VolumePruneScope) =>
@@ -269,7 +287,7 @@ export function usePruneVolumes(endpointId: number) {
 }
 
 export function useDockerInfo(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.dockerInfo(endpointId),
     queryFn: () => fetchDockerInfo(requireSession(session), endpointId),
@@ -280,7 +298,7 @@ export function useDockerInfo(endpointId: number) {
 }
 
 export function useDiskUsage(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   return useQuery({
     queryKey: queryKeys.diskUsage(endpointId),
     queryFn: () => fetchDiskUsage(requireSession(session), endpointId),
@@ -298,7 +316,7 @@ const STATS_CONCURRENCY = 4;
  * so a container starting or stopping triggers a new reading.
  */
 export function useContainerStats(endpointId: number, containers: ContainerSummary[]) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const ids = containers
     .map((container) => container.Id)
     .sort()
@@ -325,7 +343,7 @@ export function useContainerStats(endpointId: number, containers: ContainerSumma
  * compare images with their registry (Community Edition, or disabled).
  */
 export function useImageUpdates(endpointId: number, containers: ContainerSummary[]) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const enabled = useImageIndicatorEnabled(endpointId);
   return useQueries({
     queries: containers.map((container) => ({
@@ -353,7 +371,7 @@ export function useImageUpdates(endpointId: number, containers: ContainerSummary
  * idle where Portainer doesn't compare images (see `useImageIndicatorEnabled`).
  */
 export function useStackImageStatus(endpointId: number, stackId: number | null) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const enabled = useImageIndicatorEnabled(endpointId);
   return useQuery({
     queryKey: queryKeys.stackImageStatus(stackId ?? 0),
@@ -370,7 +388,7 @@ export function useStackImageStatus(endpointId: number, stackId: number | null) 
  * differs from the old one: the caller navigates to it.
  */
 export function useRecreateContainer(endpointId: number, containerId: string) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ pullImage }: { pullImage: boolean }) =>
@@ -401,7 +419,7 @@ export function useContainerLogs(
   range: LogRange,
   { enabled, follow }: { enabled: boolean; follow: boolean },
 ) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   const queryKey = queryKeys.logs(endpointId, containerId, range.key);
 
@@ -423,7 +441,7 @@ export function useContainerLogs(
   const ready = query.isSuccess;
   useEffect(() => {
     if (!follow || !session || !ready) return;
-    const key = queryKeys.logs(endpointId, containerId, range.key);
+    const key = queryKeysFor(session.baseUrl).logs(endpointId, containerId, range.key);
     let polling = false;
     const timer = setInterval(() => {
       if (polling) return;
@@ -452,7 +470,7 @@ export function useContainerLogs(
 }
 
 export function useContainerAction(endpointId: number, containerId: string) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (action: ContainerAction) =>
@@ -468,7 +486,7 @@ export function useContainerAction(endpointId: number, containerId: string) {
 }
 
 export function useRedeployStack(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -492,7 +510,7 @@ export function useRedeployStack(endpointId: number) {
 }
 
 export function useRemoveContainer(endpointId: number, containerId: string) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (options: { force: boolean; removeVolumes: boolean }) =>
@@ -525,7 +543,7 @@ export interface StackActionResult {
  * rest, and the failure detail bubbles up to the caller.
  */
 export function useStackAction(endpointId: number) {
-  const { session } = useAuth();
+  const { session, queryKeys } = useApi();
   const queryClient = useQueryClient();
 
   return useMutation({

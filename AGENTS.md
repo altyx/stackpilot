@@ -88,6 +88,17 @@ d'écrire du code touchant aux modules Expo.
   Ce qui dépend d'une instance (dernier environnement, favoris) se range sous
   une clé par instance, construite par `instanceScope(session.baseUrl)` : changer
   de serveur ne l'efface pas, et la déconnexion non plus.
+- Plusieurs serveurs Portainer : `AuthContext` tient la liste (`src/lib/servers.ts`,
+  au plus `MAX_SERVERS`), un jeton par serveur sous sa propre clé, et le serveur
+  actif ; `session` est celle du serveur actif. Un serveur s'identifie par son
+  URL normalisée, sauf pour les alertes, qui le désignent par l'`InstanceID` de
+  Portainer : le watcher le joint par une autre adresse que le téléphone.
+  Toute clé React Query commence par l'instance (`queryKeysFor`, `useApi`) : les
+  ids d'environnement se répètent d'un Portainer à l'autre, et se déconnecter
+  d'un serveur retire tout son préfixe. Changer de serveur passe par
+  `useServerNavigation`, qui revient à `/` pour jeter le menu et son historique ;
+  les actions d'`AuthContext` appliquent leur changement avant leur premier
+  `await`, pour que cette navigation parte dans la même passe.
 - Les favoris (`src/favorites`, logique dans `src/lib/favorites.ts`) désignent
   un conteneur par son nom, jamais par son id, qui change à chaque recréation.
   Au plus `MAX_FAVORITES` par environnement ; plein, l'ajout est refusé, aucun

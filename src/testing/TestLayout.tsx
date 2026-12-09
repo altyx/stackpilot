@@ -5,6 +5,7 @@ import { LanguageProvider } from '../components/LanguageProvider';
 import { ThemeProvider } from '../components/ThemeProvider';
 import { CurrentEndpointProvider } from '../navigation/CurrentEndpoint';
 import { SettingsProvider } from '../settings/SettingsContext';
+import { instanceScope } from '../lib/instanceScope';
 import { memory } from './secureStoreMock';
 
 /**
@@ -35,9 +36,16 @@ export function createTestLayout(queryClient: QueryClient, { withHeader = false 
   };
 }
 
+/**
+ * Signs in to one server, as `AuthProvider` stores it. The instance id is
+ * set, so the provider asks the (usually mocked) API for nothing.
+ */
 export function seedSession(): void {
+  const baseUrl = 'https://portainer.lan';
   memory.set(
-    'portainer.session',
-    JSON.stringify({ baseUrl: 'https://portainer.lan', mode: 'apiKey', token: 'ptr_x' }),
+    'portainer.servers',
+    JSON.stringify([{ baseUrl, mode: 'apiKey', instanceId: 'instance-lan' }]),
   );
+  memory.set('portainer.activeServer', baseUrl);
+  memory.set(`portainer.token.${instanceScope(baseUrl)}`, 'ptr_x');
 }

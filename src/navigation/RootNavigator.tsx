@@ -17,7 +17,7 @@ export function RootNavigator() {
   const segments = useSegments();
   const router = useRouter();
 
-  usePushNavigation(!!session);
+  usePushNavigation();
 
   useEffect(() => {
     if (isRestoring) return;
@@ -46,6 +46,9 @@ export function RootNavigator() {
       <Stack.Screen name="notifications" options={{ title: t('nav.notifications') }} />
       <Stack.Screen name="changelog" options={{ title: t('nav.changelog') }} />
       <Stack.Screen name="certificates" options={{ title: t('nav.certificates') }} />
+      <Stack.Screen name="servers" options={{ title: t('servers.title') }} />
+      {/* Title set by the screen itself: adding a server, or signing back in to one. */}
+      <Stack.Screen name="add-server" options={{ title: '' }} />
       {/* The drawer screens carry their own headers, with the button that opens it. */}
       <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
       <Stack.Screen

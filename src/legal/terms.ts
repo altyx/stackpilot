@@ -10,7 +10,7 @@ import { PRIVACY_POLICY_URL, PUBLISHER, SOURCE_CODE_URL } from './publisher';
  */
 export const TERMS: LegalDocument = {
   title: 'Terms of Use',
-  updatedAt: 'November 6, 2026',
+  updatedAt: 'December 9, 2026',
   intro:
     'These terms of use (the "Terms") govern the use of the StackPilot mobile application (the "App"). By using the App, you accept these Terms in full; if you do not accept them, do not use the App.',
   sections: [
@@ -26,7 +26,7 @@ export const TERMS: LegalDocument = {
     {
       title: 'Purpose of the App',
       body: [
-        'StackPilot is a mobile client for Portainer, the container management tool. It lets you view the Docker environments of a Portainer instance you have access to (containers, stacks, images, volumes, networks, logs, resource usage and disk space) and act on them, in particular by starting, stopping, restarting, pausing, killing or deleting containers, starting or stopping stacks, redeploying a stack or editing its environment variables, recreating a container to update its image, or deleting images and volumes that no container uses.',
+        'StackPilot is a mobile client for Portainer, the container management tool. It lets you view the Docker environments of the Portainer instances you have access to (containers, stacks, images, volumes, networks, logs, resource usage and disk space) and act on them, in particular by starting, stopping, restarting, pausing, killing or deleting containers, starting or stopping stacks, redeploying a stack or editing its environment variables, recreating a container to update its image, or deleting images and volumes that no container uses.',
         'The App is an independent project: it is not published by, affiliated with or endorsed by Portainer.io or Docker, Inc. "Portainer" and "Docker" are trademarks of their respective owners.',
       ],
     },
@@ -41,7 +41,7 @@ export const TERMS: LegalDocument = {
     {
       title: 'Operation and security',
       body: [
-        'The App communicates directly with the Portainer instance whose address you enter: your data does not pass through any server of the publisher.',
+        'The App communicates directly with the Portainer instances whose addresses you enter: your data does not pass through any server of the publisher.',
         "Your access token, or the session token obtained with your password, is kept in the device's secure keychain (Keychain on iOS, Keystore on Android). The password itself is never stored.",
         'Actions triggered from the App run with the permissions of the Portainer account used; the App does not let you exceed them.',
         "The App always verifies your instance's certificate over HTTPS. It accepts the certificate authorities the system trusts and those you have installed on the device yourself; it does not accept a self-signed certificate that chains to none of them. Installing a certificate authority on the device is your responsibility: only do so for an authority you control.",
