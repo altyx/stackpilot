@@ -16,6 +16,7 @@ jest.mock(
     ).secureStoreMock,
 );
 jest.mock('../src/api/portainer', () => ({
+  fetchStatus: jest.fn(() => Promise.resolve({ Version: '2.27', InstanceID: 'instance-lan' })),
   loginWithApiKey: jest.fn(),
   loginWithPassword: jest.fn(),
 }));
@@ -86,7 +87,8 @@ describe('login screen', () => {
     fireEvent.press(submit);
     await waitFor(() => expect(screen).toHavePathname('/'));
     expect(loginWithApiKey).toHaveBeenCalledWith('portainer.lan', 'ptr_abc');
-    expect(memory.get('portainer.session')).toContain('ptr_abc');
+    expect([...memory.values()]).toContain('ptr_abc');
+    expect(memory.get('portainer.servers')).not.toContain('ptr_abc');
   });
 
   function submitToken() {

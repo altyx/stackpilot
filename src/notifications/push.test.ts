@@ -117,6 +117,15 @@ describe('readAlertPayload', () => {
     expect(readAlertPayload(payload)).toEqual(payload);
   });
 
+  it('keeps the instance id that names the alert’s server', () => {
+    expect(readAlertPayload({ instanceId: 'i-lan', endpointId: 3, containerId: 'abc' })).toEqual(
+      expect.objectContaining({ instanceId: 'i-lan' }),
+    );
+    expect(
+      readAlertPayload({ instanceId: 7, endpointId: 3, containerId: 'abc' }),
+    ).not.toHaveProperty('instanceId');
+  });
+
   it('fills in the optional fields', () => {
     expect(readAlertPayload({ endpointId: 3, containerId: 'abcdef0123456789' })).toEqual({
       endpointId: 3,

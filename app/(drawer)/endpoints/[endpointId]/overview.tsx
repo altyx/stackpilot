@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  queryKeys,
+  useApi,
   useContainers,
   useImages,
   useStacks,
@@ -41,6 +41,7 @@ export default function OverviewScreen() {
   const { t } = useTranslation();
   const id = useEndpointParam();
   const queryClient = useQueryClient();
+  const { queryKeys } = useApi();
   const containers = useContainers(id);
   const stacks = useStacks(id);
   const images = useImages(id);
@@ -77,10 +78,10 @@ export default function OverviewScreen() {
     void images.refetch();
     void volumes.refetch();
     // Costly readings stay cached while browsing; pulling asks for fresh ones.
-    void queryClient.invalidateQueries({ queryKey: ['containerStats', id] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.containerStatsAll(id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.diskUsage(id) });
     // A container may have been restarted and stopped again since inspected.
-    void queryClient.invalidateQueries({ queryKey: ['container', id] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.containerAll(id) });
   }
 
   const base = `/endpoints/${id}` as const;

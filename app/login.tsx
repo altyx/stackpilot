@@ -1,62 +1,27 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { PortainerError } from '../src/api/client';
-import { loginWithApiKey, loginWithPassword } from '../src/api/portainer';
-import type { AuthMode } from '../src/api/types';
-import { useAuth } from '../src/auth/AuthContext';
-import { Button } from '../src/components/Button';
-import { Card } from '../src/components/Card';
-import { LoginField } from '../src/components/LoginField';
-import { LoginModeTab } from '../src/components/LoginModeTab';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../src/auth/AuthContext';
+import type { LastLogin } from '../src/auth/storage';
+import { Card } from '../src/components/Card';
+import { LoginForm } from '../src/components/LoginForm';
+import { Section } from '../src/components/Section';
+import { ServerRow } from '../src/components/ServerRow';
+import { useServerNavigation } from '../src/navigation/useServerNavigation';
 import { createStyles } from '../src/theme';
 
 export default function LoginScreen() {
   const styles = useStyles();
   const { t } = useTranslation();
-  const { signIn, lastLogin, sessionExpired } = useAuth();
+  const { lastLogin, sessionExpired, servers } = useAuth();
+  const { openServer } = useServerNavigation();
   const router = useRouter();
-
-  const [mode, setMode] = useState<AuthMode>(lastLogin?.mode ?? 'apiKey');
-  const [baseUrl, setBaseUrl] = useState(lastLogin?.baseUrl ?? '');
-  const [apiKey, setApiKey] = useState('');
-  const [username, setUsername] = useState(lastLogin?.username ?? '');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<{
-    message: string;
-    detail?: string;
-    certificate?: boolean;
-  } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const canSubmit =
-    baseUrl.trim().length > 0 &&
-    (mode === 'apiKey'
-      ? apiKey.trim().length > 0
-      : username.trim().length > 0 && password.length > 0);
-
-  async function handleSubmit() {
-    setBusy(true);
-    setError(null);
-    try {
-      const session =
-        mode === 'apiKey'
-          ? await loginWithApiKey(baseUrl, apiKey)
-          : await loginWithPassword(baseUrl, username.trim(), password);
-      await signIn(session);
-      setPassword('');
-      router.replace('/');
-    } catch (e) {
-      setError({
-        message: e instanceof Error ? e.message : t('login.failed'),
-        detail: e instanceof PortainerError ? e.detail : undefined,
-        certificate: e instanceof PortainerError && e.reason === 'certificate',
-      });
-    } finally {
-      setBusy(false);
-    }
-  }
+  // The form starts on the last server opened; another known server can be
+  // picked below, to sign back in to it instead.
+  const [picked, setPicked] = useState<LastLogin | null>(null);
+  const target = picked ?? lastLogin;
+  const others = servers.filter((server) => server.baseUrl !== target?.baseUrl);
 
   return (
     <KeyboardAvoidingView
@@ -66,89 +31,36 @@ export default function LoginScreen() {
         <Text style={styles.title}>{t('login.title')}</Text>
         <Text style={styles.subtitle}>{t('login.subtitle')}</Text>
 
-        {sessionExpired ? (
+        {sessionExpired && target?.baseUrl === lastLogin?.baseUrl ? (
           <Text accessibilityRole="alert" style={styles.expired}>
             {lastLogin?.mode === 'jwt' ? t('login.sessionExpired') : t('login.tokenRevoked')}
           </Text>
         ) : null}
 
-        <Card style={styles.card}>
-          <LoginField
-            label={t('login.instanceUrl')}
-            placeholder="https://portainer.local:9443"
-            value={baseUrl}
-            onChangeText={setBaseUrl}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            textContentType="URL"
-          />
+        <LoginForm
+          key={target?.baseUrl ?? ''}
+          initial={target}
+          onSignedIn={() => router.replace('/')}
+        />
 
-          <View style={styles.segmented}>
-            <LoginModeTab
-              label={t('login.accessToken')}
-              active={mode === 'apiKey'}
-              onPress={() => setMode('apiKey')}
-            />
-            <LoginModeTab
-              label={t('login.credentials')}
-              active={mode === 'jwt'}
-              onPress={() => setMode('jwt')}
-            />
-          </View>
-
-          {mode === 'apiKey' ? (
-            <LoginField
-              label={t('login.accessToken')}
-              placeholder="ptr_…"
-              value={apiKey}
-              onChangeText={setApiKey}
-              secret
-            />
-          ) : (
-            <>
-              <LoginField
-                label={t('login.username')}
-                value={username}
-                onChangeText={setUsername}
-                autoCapitalize="none"
-                autoCorrect={false}
-                textContentType="username"
-              />
-              <LoginField
-                label={t('login.password')}
-                value={password}
-                onChangeText={setPassword}
-                secret
-                textContentType="password"
-              />
-            </>
-          )}
-
-          {error ? (
-            <View style={styles.errorBlock}>
-              <Text style={styles.error}>{error.message}</Text>
-              {error.detail ? (
-                <Text selectable style={styles.errorDetail}>
-                  {error.detail}
-                </Text>
-              ) : null}
-              {error.certificate ? (
-                <Link href="/certificates" style={styles.errorLink}>
-                  {t('login.fixCertificate')}
-                </Link>
-              ) : null}
-            </View>
-          ) : null}
-
-          <Button
-            label={t('login.submit')}
-            onPress={handleSubmit}
-            disabled={!canSubmit}
-            loading={busy}
-            style={styles.submit}
-          />
-        </Card>
+        {others.length > 0 ? (
+          <Section title={t('servers.yourServers')}>
+            <Card style={styles.servers}>
+              {others.map((server, index) => (
+                <ServerRow
+                  key={server.baseUrl}
+                  server={server}
+                  first={index === 0}
+                  trailing={server.connected ? 'chevron' : 'none'}
+                  onPress={() => {
+                    if (server.connected) void openServer(server);
+                    else setPicked(server);
+                  }}
+                />
+              ))}
+            </Card>
+          </Section>
+        ) : null}
 
         <Text style={styles.legal}>
           {t('login.legalBefore')}
@@ -160,10 +72,6 @@ export default function LoginScreen() {
             {t('login.legalPrivacy')}
           </Link>
           {t('login.legalAfter')}
-        </Text>
-
-        <Text style={styles.hint}>
-          {mode === 'apiKey' ? t('login.apiKeyHint') : t('login.jwtHint')}
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -186,25 +94,7 @@ const useStyles = createStyles((theme) => ({
     padding: theme.spacing(3),
     overflow: 'hidden',
   },
-  card: { gap: theme.spacing(4), marginTop: theme.spacing(2) },
-  segmented: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.surfaceAlt,
-    borderRadius: theme.radius.sm,
-    padding: theme.spacing(1),
-    gap: theme.spacing(1),
-  },
-  errorBlock: { gap: theme.spacing(1) },
-  error: { color: theme.colors.danger, fontSize: 13, lineHeight: 18 },
-  errorDetail: { color: theme.colors.textMuted, fontSize: 11, lineHeight: 15 },
-  errorLink: {
-    color: theme.colors.accent,
-    fontSize: 13,
-    fontWeight: '600',
-    paddingVertical: theme.spacing(1),
-  },
-  submit: { marginTop: theme.spacing(1) },
+  servers: { padding: 0, overflow: 'hidden' },
   legal: { color: theme.colors.textMuted, fontSize: 12, lineHeight: 18 },
   legalLink: { color: theme.colors.accent, fontWeight: '600' },
-  hint: { color: theme.colors.textMuted, fontSize: 12, lineHeight: 18 },
 }));

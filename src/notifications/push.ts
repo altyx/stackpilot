@@ -6,6 +6,11 @@ import i18n from '../i18n';
 
 /** Payload sent by the watcher, to open the right screen on tap. */
 export interface ContainerAlertPayload {
+  /**
+   * Portainer's `InstanceID`, to open the alert on the right server. Absent
+   * from older watchers.
+   */
+  instanceId?: string;
   endpointId: number;
   containerId: string;
   containerName: string;
@@ -73,11 +78,15 @@ export async function registerForPush(): Promise<PushRegistration> {
 /** Reads a notification's payload, discarding anything that doesn't conform. */
 export function readAlertPayload(data: unknown): ContainerAlertPayload | null {
   if (!data || typeof data !== 'object') return null;
-  const { endpointId, containerId, containerName, reason } = data as Record<string, unknown>;
+  const { instanceId, endpointId, containerId, containerName, reason } = data as Record<
+    string,
+    unknown
+  >;
   if (typeof endpointId !== 'number' || typeof containerId !== 'string' || !containerId) {
     return null;
   }
   return {
+    ...(typeof instanceId === 'string' && instanceId ? { instanceId } : {}),
     endpointId,
     containerId,
     containerName: typeof containerName === 'string' ? containerName : containerId.slice(0, 12),

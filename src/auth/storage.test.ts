@@ -2,12 +2,14 @@ import * as SecureStore from 'expo-secure-store';
 import type { Session } from '../api/types';
 import { memory } from '../testing/secureStoreMock';
 import {
-  clearSession,
+  deleteToken,
   loadLastEndpoint,
-  loadLastLogin,
-  loadSession,
+  loadServers,
+  loadToken,
+  saveActiveServer,
   saveLastEndpoint,
-  saveSession,
+  saveServers,
+  saveToken,
 } from './storage';
 
 jest.mock(
@@ -26,40 +28,96 @@ const session: Session = {
 
 beforeEach(() => memory.clear());
 
-describe('session', () => {
-  it('round-trips through the keychain, restricted to this device', async () => {
-    await saveSession(session);
-    await expect(loadSession()).resolves.toEqual(session);
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith('portainer.session', expect.any(String), {
+describe('servers', () => {
+  const lan = { baseUrl: 'https://portainer.lan', mode: 'apiKey' as const };
+  const cloud = { baseUrl: 'https://portainer.example.com', mode: 'jwt' as const, username: 'me' };
+
+  it('starts empty', async () => {
+    await expect(loadServers()).resolves.toEqual({ servers: [], active: null });
+  });
+
+  it('round-trips the list and the active server, never a token', async () => {
+    await saveServers([lan, cloud]);
+    await saveActiveServer(cloud.baseUrl);
+    await saveToken(cloud.baseUrl, 'secret-token');
+    await expect(loadServers()).resolves.toEqual({ servers: [lan, cloud], active: cloud.baseUrl });
+    expect(memory.get('portainer.servers')).not.toContain('secret-token');
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith('portainer.servers', expect.any(String), {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
   });
 
-  it('is null when nothing, or something unreadable, is stored', async () => {
-    await expect(loadSession()).resolves.toBeNull();
-    memory.set('portainer.session', '{not json');
-    await expect(loadSession()).resolves.toBeNull();
-    memory.set('portainer.session', JSON.stringify({ baseUrl: 'x', mode: 'jwt' }));
-    await expect(loadSession()).resolves.toBeNull();
+  it('forgets an active server that is no longer in the list', async () => {
+    await saveServers([lan]);
+    await saveActiveServer(cloud.baseUrl);
+    await expect(loadServers()).resolves.toEqual({ servers: [lan], active: null });
+    await saveActiveServer(null);
+    expect(memory.has('portainer.activeServer')).toBe(false);
+  });
+
+  it('survives an unreadable list', async () => {
+    memory.set('portainer.servers', '{not json');
+    await expect(loadServers()).resolves.toEqual({ servers: [], active: null });
   });
 });
 
-describe('last login', () => {
-  it('remembers how to sign in again, never the token', async () => {
-    await saveSession(session);
-    await clearSession();
-    await expect(loadSession()).resolves.toBeNull();
-    await expect(loadLastLogin()).resolves.toEqual({
-      baseUrl: 'https://portainer.lan',
-      mode: 'jwt',
-      username: 'admin',
+describe('tokens', () => {
+  it('keeps one per server, restricted to this device', async () => {
+    await saveToken('https://a.lan', 'ptr_a');
+    await saveToken('https://b.lan', 'ptr_b');
+    await expect(loadToken('https://a.lan')).resolves.toBe('ptr_a');
+    await expect(loadToken('https://b.lan')).resolves.toBe('ptr_b');
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/^portainer\.token\./),
+      'ptr_a',
+      { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
+    );
+    await deleteToken('https://a.lan');
+    await expect(loadToken('https://a.lan')).resolves.toBeNull();
+    await expect(loadToken('https://b.lan')).resolves.toBe('ptr_b');
+  });
+});
+
+describe('migration from a single session', () => {
+  it('turns the session into the active, signed-in server', async () => {
+    memory.set('portainer.session', JSON.stringify(session));
+    memory.set('portainer.lastLogin', JSON.stringify({ baseUrl: session.baseUrl, mode: 'jwt' }));
+    await expect(loadServers()).resolves.toEqual({
+      servers: [{ baseUrl: session.baseUrl, mode: 'jwt', username: 'admin' }],
+      active: session.baseUrl,
     });
-    expect(memory.get('portainer.lastLogin')).not.toContain('secret-token');
+    await expect(loadToken(session.baseUrl)).resolves.toBe('secret-token');
+    expect(memory.has('portainer.session')).toBe(false);
+    expect(memory.has('portainer.lastLogin')).toBe(false);
   });
 
-  it('ignores an unknown auth mode', async () => {
+  it('keeps the address of a signed-out user, without a token', async () => {
+    memory.set(
+      'portainer.lastLogin',
+      JSON.stringify({ baseUrl: session.baseUrl, mode: 'jwt', username: 'admin' }),
+    );
+    await expect(loadServers()).resolves.toEqual({
+      servers: [{ baseUrl: session.baseUrl, mode: 'jwt', username: 'admin' }],
+      active: session.baseUrl,
+    });
+    await expect(loadToken(session.baseUrl)).resolves.toBeNull();
+  });
+
+  it('drops unreadable records', async () => {
+    memory.set('portainer.session', '{not json');
     memory.set('portainer.lastLogin', JSON.stringify({ baseUrl: 'x', mode: 'magic' }));
-    await expect(loadLastLogin()).resolves.toBeNull();
+    await expect(loadServers()).resolves.toEqual({ servers: [], active: null });
+    expect(memory.has('portainer.session')).toBe(false);
+    expect(memory.has('portainer.lastLogin')).toBe(false);
+  });
+
+  it('runs once, and never duplicates a known server', async () => {
+    await saveServers([{ baseUrl: session.baseUrl, mode: 'jwt', label: 'Home' }]);
+    memory.set('portainer.session', JSON.stringify(session));
+    const { servers } = await loadServers();
+    expect(servers).toEqual([{ baseUrl: session.baseUrl, mode: 'jwt', label: 'Home' }]);
+    await saveActiveServer(null);
+    await expect(loadServers()).resolves.toEqual({ servers, active: null });
   });
 });
 
@@ -69,7 +127,7 @@ describe('last endpoint', () => {
 
   it('round-trips and survives a sign-out', async () => {
     await saveLastEndpoint(lan, 3);
-    await clearSession();
+    await deleteToken(lan);
     await expect(loadLastEndpoint(lan)).resolves.toBe(3);
   });
 

@@ -10,8 +10,9 @@ import { loadFavorites, saveFavorites } from './storage';
  */
 const writes = new Map<string, Promise<void>>();
 
+/** Under the instance's prefix, like the API's keys (see `queryKeysFor`). */
 function favoritesQueryKey(baseUrl: string | null, endpointId: number) {
-  return ['favorites', baseUrl, endpointId] as const;
+  return [baseUrl, 'favorites', endpointId] as const;
 }
 
 /**
