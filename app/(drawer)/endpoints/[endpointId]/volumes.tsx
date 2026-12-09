@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, RefreshControl, Text, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useEndpointParam } from '../../../../src/navigation/CurrentEndpoint';
@@ -22,6 +22,7 @@ import { useLatched } from '../../../../src/components/useLatched';
 import { VolumeCard } from '../../../../src/components/VolumeCard';
 import { VolumePruneSheet } from '../../../../src/components/VolumePruneSheet';
 import {
+  matchesVolumeSearch,
   supportsAnonymousPrune,
   volumeConfirmPhrase,
   volumePruneCandidates,
@@ -48,6 +49,7 @@ export default function VolumesScreen() {
   const remove = useRemoveVolume(id);
   const prune = usePruneVolumes(id);
   const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
   const [pruning, setPruning] = useState(false);
   const [deleting, setDeleting] = useState<VolumeSummary | null>(null);
   const shownDeleting = useLatched(deleting);
@@ -60,14 +62,15 @@ export default function VolumesScreen() {
 
   const visible = useMemo(
     () =>
-      usages.filter((usage) =>
-        filter === 'all'
-          ? true
-          : filter === 'used'
-            ? usage.usedBy.length > 0
-            : usage.usedBy.length === 0,
+      usages.filter(
+        (usage) =>
+          (filter === 'all'
+            ? true
+            : filter === 'used'
+              ? usage.usedBy.length > 0
+              : usage.usedBy.length === 0) && matchesVolumeSearch(usage.item, search),
       ),
-    [usages, filter],
+    [usages, filter, search],
   );
 
   if (volumes.isPending || containers.isPending) return <Loader label={t('volumes.loading')} />;
@@ -125,6 +128,7 @@ export default function VolumesScreen() {
         data={visible}
         keyExtractor={(usage) => usage.item.Name}
         contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={volumes.isRefetching || containers.isRefetching}
@@ -138,6 +142,17 @@ export default function VolumesScreen() {
         }
         ListHeaderComponent={
           <View style={styles.header}>
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder={t('volumes.filterPlaceholder')}
+              accessibilityLabel={t('volumes.filterPlaceholder')}
+              placeholderTextColor={theme.colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+              style={styles.search}
+            />
             <Text style={styles.summary}>
               {[
                 t('counts.volume', { count: usages.length }),
@@ -231,5 +246,15 @@ function describePrune(t: TFunction, deleted: number, expected: number, freed: s
 const useStyles = createStyles((theme) => ({
   list: { padding: theme.spacing(4), gap: theme.spacing(3) },
   header: { gap: theme.spacing(2) },
+  search: {
+    backgroundColor: theme.colors.surfaceAlt,
+    borderColor: theme.colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: theme.radius.sm,
+    color: theme.colors.text,
+    fontSize: 15,
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2.5),
+  },
   summary: { color: theme.colors.textMuted, fontSize: 12 },
 }));
