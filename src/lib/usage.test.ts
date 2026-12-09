@@ -5,6 +5,8 @@ import {
   imagesWithUsage,
   isAnonymousVolume,
   isDangling,
+  matchesImageSearch,
+  matchesVolumeSearch,
   pruneCandidates,
   reclaimableBytes,
   shortImageId,
@@ -151,6 +153,36 @@ describe('countDeletedImages', () => {
 
   it('counts nothing when Docker deleted nothing', () => {
     expect(countDeletedImages([makeImage()], [])).toBe(0);
+  });
+});
+
+describe('matchesImageSearch', () => {
+  const image = makeImage({ Id: 'sha256:abcdef0123456789', RepoTags: ['Nginx:1.27', 'web:prod'] });
+
+  it('matches any tag or the id regardless of case', () => {
+    expect(matchesImageSearch(image, 'nginx')).toBe(true);
+    expect(matchesImageSearch(image, ' PROD ')).toBe(true);
+    expect(matchesImageSearch(image, 'abcdef01')).toBe(true);
+    expect(matchesImageSearch(image, 'redis')).toBe(false);
+    expect(matchesImageSearch(image, '   ')).toBe(true);
+  });
+
+  it('ignores the digest prefix and placeholder tags', () => {
+    const dangling = makeImage({ Id: 'sha256:0123', RepoTags: ['<none>:<none>'] });
+    expect(matchesImageSearch(dangling, 'sha256')).toBe(false);
+    expect(matchesImageSearch(dangling, 'none')).toBe(false);
+    expect(matchesImageSearch(dangling, '0123')).toBe(true);
+  });
+});
+
+describe('matchesVolumeSearch', () => {
+  const volume = makeVolume({ Name: 'PGdata', Driver: 'local', Mountpoint: '/srv/backups' });
+
+  it('matches the name or driver regardless of case, not the mountpoint', () => {
+    expect(matchesVolumeSearch(volume, 'pgd')).toBe(true);
+    expect(matchesVolumeSearch(volume, ' LOCAL ')).toBe(true);
+    expect(matchesVolumeSearch(volume, 'backups')).toBe(false);
+    expect(matchesVolumeSearch(volume, '   ')).toBe(true);
   });
 });
 

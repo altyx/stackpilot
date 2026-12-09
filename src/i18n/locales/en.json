@@ -258,6 +258,7 @@
     "deleted_one": "{{count}} image deleted · {{freed}} freed.",
     "deleted_other": "{{count}} images deleted · {{freed}} freed.",
     "empty": "No images",
+    "filterPlaceholder": "Filter by tag or ID",
     "filters": {
       "all": "All",
       "outdated": "Outdated",
@@ -612,6 +613,7 @@
     "deleted_other": "{{count}} volumes deleted",
     "empty": "No volumes",
     "expected": "({{count}} expected)",
+    "filterPlaceholder": "Filter by name or driver",
     "freed": "{{freed}} freed",
     "loading": "Loading volumes…",
     "none": "none",

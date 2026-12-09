@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, RefreshControl, Text, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -25,6 +25,7 @@ import {
   countDeletedImages,
   imageLabel,
   imagesWithUsage,
+  matchesImageSearch,
   pruneCandidates,
   reclaimableBytes,
 } from '../../../../src/lib/usage';
@@ -53,6 +54,7 @@ export default function ImagesScreen() {
     setLastFilterParam(filterParam);
     if (filterParam === 'outdated') setFilter('outdated');
   }
+  const [search, setSearch] = useState('');
   const [pruning, setPruning] = useState(false);
   const [deleting, setDeleting] = useState<ImageSummary | null>(null);
   const shownDeleting = useLatched(deleting);
@@ -72,12 +74,13 @@ export default function ImagesScreen() {
   const visible = useMemo(
     () =>
       usages.filter((usage) => {
+        if (!matchesImageSearch(usage.item, search)) return false;
         if (filter === 'used') return usage.usedBy.length > 0;
         if (filter === 'unused') return usage.usedBy.length === 0;
         if (filter === 'outdated') return outdatedIds.has(usage.item.Id);
         return true;
       }),
-    [usages, filter, outdatedIds],
+    [usages, filter, outdatedIds, search],
   );
 
   if (images.isPending || containers.isPending) return <Loader label={t('images.loading')} />;
@@ -141,6 +144,7 @@ export default function ImagesScreen() {
         data={visible}
         keyExtractor={(usage) => usage.item.Id}
         contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={images.isRefetching || containers.isRefetching}
@@ -150,6 +154,17 @@ export default function ImagesScreen() {
         }
         ListHeaderComponent={
           <View style={styles.header}>
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder={t('images.filterPlaceholder')}
+              accessibilityLabel={t('images.filterPlaceholder')}
+              placeholderTextColor={theme.colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+              style={styles.search}
+            />
             <Text style={styles.summary}>
               {[
                 t('counts.image', { count: usages.length }),
@@ -184,7 +199,8 @@ export default function ImagesScreen() {
           </View>
         }
         ListEmptyComponent={
-          filter === 'outdated' ? (
+          // Under a search, an empty outdated list says nothing about the others.
+          filter === 'outdated' && !search.trim() ? (
             <EmptyState title={t('images.allUpToDate')} />
           ) : (
             <EmptyState title={t('images.empty')} subtitle={t('common.noMatch')} />
@@ -249,5 +265,15 @@ function describePrune(
 const useStyles = createStyles((theme) => ({
   list: { padding: theme.spacing(4), gap: theme.spacing(3) },
   header: { gap: theme.spacing(2) },
+  search: {
+    backgroundColor: theme.colors.surfaceAlt,
+    borderColor: theme.colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: theme.radius.sm,
+    color: theme.colors.text,
+    fontSize: 15,
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2.5),
+  },
   summary: { color: theme.colors.textMuted, fontSize: 12 },
 }));

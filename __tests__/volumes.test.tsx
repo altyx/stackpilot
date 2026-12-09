@@ -74,6 +74,23 @@ describe('volumes screen', () => {
     expect(screen.queryByRole('button', { name: 'Delete cache' })).toBeNull();
   });
 
+  it('filters by name or driver, on top of the usage filter', async () => {
+    await renderVolumes();
+    const search = screen.getByLabelText('Filter by name or driver');
+
+    fireEvent.changeText(search, 'PG');
+    expect(screen.getByText('pgdata')).toBeOnTheScreen();
+    expect(screen.queryByText('cache')).toBeNull();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Used' }));
+    expect(screen.getByText('No volumes')).toBeOnTheScreen();
+    expect(screen.getByText('Nothing matches this filter.')).toBeOnTheScreen();
+
+    fireEvent.changeText(search, 'local');
+    expect(screen.getByText('cache')).toBeOnTheScreen();
+    expect(screen.queryByText('pgdata')).toBeNull();
+  });
+
   it('deletes a volume only once its name is typed', async () => {
     jest.mocked(removeVolume).mockResolvedValue(undefined);
     await renderVolumes();

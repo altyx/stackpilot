@@ -37,9 +37,9 @@ commit or fresh images), edit its environment variables and read its Compose
 file. Passwords, tokens and keys stay hidden until you reveal them.
 
 **Images and volumes.** See which ones are in use and by which containers, how
-much space they take and how much you can reclaim. Delete what is unused, or
-clean up untagged images and orphaned volumes in one go, with a preview of what
-goes.
+much space they take and how much you can reclaim. Search images by tag or ID
+and volumes by name or driver. Delete what is unused, or clean up untagged
+images and orphaned volumes in one go, with a preview of what goes.
 
 **Networks.** Browse an environment's networks, with their driver, scope,
 subnets and attached containers, and search them by name, driver or subnet.

@@ -268,6 +268,7 @@
     "deleted_one": "{{count}} image supprimée · {{freed}} libérés.",
     "deleted_other": "{{count}} images supprimées · {{freed}} libérés.",
     "empty": "Aucune image",
+    "filterPlaceholder": "Filtrer par tag ou ID",
     "filters": {
       "all": "Toutes",
       "outdated": "Périmées",
@@ -653,6 +654,7 @@
     "expected_many": "({{count}} attendus)",
     "expected_one": "({{count}} attendu)",
     "expected_other": "({{count}} attendus)",
+    "filterPlaceholder": "Filtrer par nom ou pilote",
     "freed": "{{freed}} libérés",
     "loading": "Chargement des volumes…",
     "none": "aucun",

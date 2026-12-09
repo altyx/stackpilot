@@ -81,6 +81,16 @@ export function shortImageId(id: string): string {
   return id.replace(/^sha256:/, '').slice(0, 12);
 }
 
+/** Case-insensitive match on any tag or the id, without its `sha256:` prefix. */
+export function matchesImageSearch(image: ImageSummary, search: string): boolean {
+  const needle = search.trim().toLowerCase();
+  if (!needle) return true;
+  const tags = (image.RepoTags ?? []).filter((tag) => tag !== '<none>:<none>');
+  return [...tags, image.Id.replace(/^sha256:/, '')].some((value) =>
+    value.toLowerCase().includes(needle),
+  );
+}
+
 /** Bytes reclaimable if everything unreferenced anywhere were deleted. */
 export function reclaimableBytes(usages: Usage<ImageSummary>[]): number {
   return usages
@@ -118,6 +128,16 @@ const ANONYMOUS_LABEL = 'com.docker.volume.anonymous';
 
 export function isAnonymousVolume(volume: VolumeSummary): boolean {
   return volume.Labels?.[ANONYMOUS_LABEL] !== undefined;
+}
+
+/**
+ * Case-insensitive match on the name or driver. The mountpoint is left out:
+ * with the local driver it contains the name under a path every volume shares.
+ */
+export function matchesVolumeSearch(volume: VolumeSummary, search: string): boolean {
+  const needle = search.trim().toLowerCase();
+  if (!needle) return true;
+  return [volume.Name, volume.Driver].some((value) => value.toLowerCase().includes(needle));
 }
 
 /**

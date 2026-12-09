@@ -66,6 +66,23 @@ describe('images screen', () => {
     expect(screen.queryByRole('button', { name: 'Delete nginx:1.27' })).toBeNull();
   });
 
+  it('filters by any tag or the image id', async () => {
+    await renderImages();
+    const search = screen.getByLabelText('Filter by tag or ID');
+
+    fireEvent.changeText(search, 'LATEST');
+    expect(screen.getByText('app:1')).toBeOnTheScreen();
+    expect(screen.queryByText('nginx:1.27')).toBeNull();
+
+    fireEvent.changeText(search, 'dangl');
+    expect(screen.getByText('dangling')).toBeOnTheScreen();
+    expect(screen.queryByText('app:1')).toBeNull();
+
+    fireEvent.changeText(search, 'redis');
+    expect(screen.getByText('No images')).toBeOnTheScreen();
+    expect(screen.getByText('Nothing matches this filter.')).toBeOnTheScreen();
+  });
+
   it('deletes an image after confirmation, forcing when it carries several tags', async () => {
     jest.mocked(removeImage).mockResolvedValue([{ Deleted: 'sha256:old' }]);
     await renderImages();
@@ -140,6 +157,19 @@ describe('images screen', () => {
       'accessibilityState',
       expect.objectContaining({ selected: true }),
     );
+  });
+
+  it('does not claim every image is up to date when a search hides them', async () => {
+    jest
+      .mocked(listEndpoints)
+      .mockResolvedValue([makeEndpoint({ Id: 1, EnableImageNotification: true })]);
+    jest.mocked(fetchImageStatus).mockResolvedValue('outdated');
+    await renderImages('/endpoints/1/images?filter=outdated');
+    await screen.findByText(/New version available/);
+
+    fireEvent.changeText(screen.getByLabelText('Filter by tag or ID'), 'redis');
+    expect(screen.getByText('No images')).toBeOnTheScreen();
+    expect(screen.queryByText('All images are up to date')).toBeNull();
   });
 
   it('offers the outdated filter only when Portainer compares images', async () => {
