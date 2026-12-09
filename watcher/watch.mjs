@@ -52,19 +52,54 @@ if (Number.isNaN(config.endpointId)) {
 const EXPO_PUSH_URL = process.env.EXPO_PUSH_URL ?? 'https://exp.host/--/api/v2/push/send';
 
 /**
- * What deserves waking someone up. `die` is deliberately filtered on the exit
- * code: a stop requested from the app exits with 0, and must not trigger an
- * alert.
+ * Signals sent to reload or poke an app (`docker kill -s HUP`), not to stop
+ * it: a `die` after one of these is not requested. Linux numbering.
+ */
+const NON_STOPPING_SIGNALS = new Set(['1', '10', '12']);
+
+/** Covers a long `stop_grace_period`, between the `kill` and the `die`. */
+const REQUESTED_STOP_WINDOW_MS = 10 * 60_000;
+
+/**
+ * Containers Docker was just asked to stop, by ID, with the time of the
+ * request. Every requested stop (`docker stop`, `kill`, `restart`, `compose
+ * down`, the app's buttons) emits a `kill` before the `die`; a crash or an
+ * OOM dies without one.
+ */
+const requestedStops = new Map();
+
+function takeRequestedStop(containerId) {
+  const at = requestedStops.get(containerId);
+  requestedStops.delete(containerId);
+  return at !== undefined && Date.now() - at <= REQUESTED_STOP_WINDOW_MS;
+}
+
+/**
+ * What deserves waking someone up. `die` is deliberately filtered: a
+ * requested stop must not trigger an alert, whatever its exit code. A
+ * process that doesn't trap SIGTERM (a shell as PID 1, many apps) is
+ * SIGKILLed when the stop times out and exits with 137, and some apps exit
+ * with 1 on SIGTERM.
  */
 function describeEvent(event) {
   const action = event.Action ?? '';
   const attributes = event.Actor?.Attributes ?? {};
-  const name = attributes.name ?? event.Actor?.ID?.slice(0, 12) ?? 'container';
+  const containerId = event.Actor?.ID ?? '';
+  const name = attributes.name ?? (containerId.slice(0, 12) || 'container');
 
+  if (action === 'kill') {
+    if (!NON_STOPPING_SIGNALS.has(attributes.signal)) requestedStops.set(containerId, Date.now());
+    return null;
+  }
   if (action === 'die') {
+    const requested = takeRequestedStop(containerId);
     const exitCode = attributes.exitCode ?? '0';
-    if (exitCode === '0') return null;
+    if (exitCode === '0' || requested) return null;
     return { name, reason: `Exited abnormally (code ${exitCode})`, key: `die:${exitCode}` };
+  }
+  if (action === 'destroy') {
+    requestedStops.delete(containerId);
+    return null;
   }
   if (action === 'health_status: unhealthy') {
     return { name, reason: 'Became unhealthy', key: 'unhealthy' };

@@ -224,12 +224,16 @@ export interface ContainerInspect {
   Name: string;
   Created: string;
   Image: string;
+  /** Restarts Docker made under the restart policy since the last manual start. */
+  RestartCount?: number;
   State: {
     Status: ContainerState;
     Running: boolean;
     Paused: boolean;
     Restarting: boolean;
     ExitCode: number;
+    /** Set when the kernel ended the container out of memory. */
+    OOMKilled?: boolean;
     StartedAt: string;
     FinishedAt: string;
     Health?: { Status: string; FailingStreak: number };

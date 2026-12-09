@@ -6,6 +6,7 @@ import {
   useContainers,
   useImages,
   useStacks,
+  useStopVerdicts,
   useVolumes,
 } from '../../../../src/api/hooks';
 import { DiskUsageCard } from '../../../../src/components/DiskUsageCard';
@@ -21,6 +22,7 @@ import {
   containerProblems,
   countContainers,
   countStackStates,
+  needsStopCheck,
   type StackCounts,
 } from '../../../../src/lib/overview';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +45,9 @@ export default function OverviewScreen() {
 
   const list = useMemo(() => containers.data ?? [], [containers.data]);
   const running = useMemo(() => list.filter((c) => c.State === 'running'), [list]);
-  const problems = useMemo(() => containerProblems(list), [list]);
+  const stopChecks = useMemo(() => list.filter(needsStopCheck), [list]);
+  const stopVerdicts = useStopVerdicts(id, stopChecks);
+  const problems = useMemo(() => containerProblems(list, stopVerdicts), [list, stopVerdicts]);
   const counts = useMemo(() => countContainers(list), [list]);
   const stackCounts = useMemo(
     () => countStackStates(mergeStacks(groupByStack(list), stacks.data ?? [])),
@@ -70,6 +74,8 @@ export default function OverviewScreen() {
     // Costly readings stay cached while browsing; pulling asks for fresh ones.
     void queryClient.invalidateQueries({ queryKey: ['containerStats', id] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.diskUsage(id) });
+    // A container may have been restarted and stopped again since inspected.
+    void queryClient.invalidateQueries({ queryKey: ['container', id] });
   }
 
   const base = `/endpoints/${id}` as const;

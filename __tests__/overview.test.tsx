@@ -7,6 +7,7 @@ import {
   fetchDiskUsage,
   fetchDockerInfo,
   fetchImageStatus,
+  inspectContainer,
   listContainers,
   listEndpoints,
   listImages,
@@ -16,6 +17,7 @@ import {
 import type { ContainerStatsResponse } from '../src/api/types';
 import {
   makeContainer,
+  makeContainerInspect,
   makeEndpoint,
   makeImage,
   makeStack,
@@ -41,6 +43,7 @@ jest.mock('../src/api/portainer', () => ({
   fetchDiskUsage: jest.fn(),
   fetchContainerStats: jest.fn(),
   fetchImageStatus: jest.fn(),
+  inspectContainer: jest.fn(),
 }));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -74,6 +77,24 @@ const worker = makeContainer({
   Labels: compose('jobs'),
 });
 
+const stoppedWorker = makeContainerInspect({
+  Id: 'worker',
+  State: {
+    Status: 'exited',
+    Running: false,
+    Paused: false,
+    Restarting: false,
+    ExitCode: 1,
+    StartedAt: '2026-09-16T14:05:00Z',
+    FinishedAt: '2026-09-16T15:05:00Z',
+  },
+  HostConfig: { RestartPolicy: { Name: 'unless-stopped', MaximumRetryCount: 0 } },
+});
+const crashedWorker = makeContainerInspect({
+  ...stoppedWorker,
+  HostConfig: { RestartPolicy: { Name: 'no', MaximumRetryCount: 0 } },
+});
+
 /** `cpu` is the share of one core over the sample, on a 2-core host. */
 function stats(cpu: number, memory: number): ContainerStatsResponse {
   return {
@@ -104,6 +125,7 @@ beforeEach(() => {
   jest.mocked(listEndpoints).mockResolvedValue([makeEndpoint({ Id: 1 })]);
   jest.mocked(listContainers).mockResolvedValue([web, db, worker]);
   jest.mocked(listStacks).mockResolvedValue([makeStack({ Name: 'blog' })]);
+  jest.mocked(inspectContainer).mockResolvedValue(crashedWorker);
   jest
     .mocked(listImages)
     .mockResolvedValue([
@@ -133,8 +155,18 @@ describe('overview screen', () => {
     expect(screen.getByText('Failing healthcheck')).toBeOnTheScreen();
     expect(screen.getByText('Exited abnormally')).toBeOnTheScreen();
 
-    fireEvent.press(screen.getByText('db'));
+    // The health card comes first; the resources card may list db too.
+    fireEvent.press(screen.getAllByText('db')[0]);
     await waitFor(() => expect(screen).toHavePathname('/endpoints/1/containers/db'));
+  });
+
+  it('leaves out a container stopped on purpose despite its exit code', async () => {
+    jest.mocked(inspectContainer).mockResolvedValue(stoppedWorker);
+    renderOverview();
+    expect(await screen.findByText('1 container to check')).toBeOnTheScreen();
+    expect(screen.queryByText('Exited abnormally')).toBeNull();
+    expect(inspectContainer).toHaveBeenCalledTimes(1);
+    expect(inspectContainer).toHaveBeenCalledWith(expect.anything(), 1, 'worker');
   });
 
   it('says so when everything runs fine', async () => {

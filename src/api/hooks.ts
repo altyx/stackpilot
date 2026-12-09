@@ -30,6 +30,7 @@ import {
 import { PortainerError } from './client';
 import { mapSettled } from '../lib/concurrency';
 import { containerName } from '../lib/format';
+import { stoppedOnPurpose } from '../lib/overview';
 import { mergeLogLines, sinceParam, type LogLine, type LogRange } from '../lib/logs';
 import type {
   ContainerAction,
@@ -170,6 +171,35 @@ export function useContainer(endpointId: number, containerId: string) {
     queryKey: queryKeys.container(endpointId, containerId),
     queryFn: () => inspectContainer(requireSession(session), endpointId, containerId),
     enabled: !!session,
+  });
+}
+
+/**
+ * Whether each given exited container was stopped on purpose, from its
+ * inspect (shared with the detail screen's cache). A container is missing
+ * until its inspect answers; one that can't be inspected counts as a crash,
+ * so a problem is never hidden.
+ */
+export function useStopVerdicts(
+  endpointId: number,
+  containers: ContainerSummary[],
+): ReadonlyMap<string, boolean> {
+  const { session } = useAuth();
+  return useQueries({
+    queries: containers.map((container) => ({
+      queryKey: queryKeys.container(endpointId, container.Id),
+      queryFn: () => inspectContainer(requireSession(session), endpointId, container.Id),
+      enabled: !!session,
+    })),
+    combine: (results) => {
+      const verdicts = new Map<string, boolean>();
+      results.forEach((result, index) => {
+        const id = containers[index].Id;
+        if (result.data) verdicts.set(id, stoppedOnPurpose(result.data));
+        else if (result.isError) verdicts.set(id, false);
+      });
+      return verdicts;
+    },
   });
 }
 
