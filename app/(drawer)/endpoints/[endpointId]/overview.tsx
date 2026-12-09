@@ -11,6 +11,7 @@ import {
 } from '../../../../src/api/hooks';
 import { DiskUsageCard } from '../../../../src/components/DiskUsageCard';
 import { ErrorView } from '../../../../src/components/ErrorView';
+import { FavoritesCard } from '../../../../src/components/FavoritesCard';
 import { HealthCard } from '../../../../src/components/HealthCard';
 import { HealthCounts } from '../../../../src/components/HealthCounts';
 import { ImageUpdatesCard } from '../../../../src/components/ImageUpdatesCard';
@@ -27,6 +28,8 @@ import {
 } from '../../../../src/lib/overview';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { useFavorites } from '../../../../src/favorites/useFavorites';
+import { resolveFavorites } from '../../../../src/lib/favorites';
 import { groupByStack, mergeStacks } from '../../../../src/lib/stacks';
 import { imagesWithUsage, volumesWithUsage } from '../../../../src/lib/usage';
 import { useEndpointParam } from '../../../../src/navigation/CurrentEndpoint';
@@ -42,11 +45,13 @@ export default function OverviewScreen() {
   const stacks = useStacks(id);
   const images = useImages(id);
   const volumes = useVolumes(id);
+  const { favorites, toggle: toggleFavorite } = useFavorites(id);
 
   const list = useMemo(() => containers.data ?? [], [containers.data]);
   const running = useMemo(() => list.filter((c) => c.State === 'running'), [list]);
   const stopChecks = useMemo(() => list.filter(needsStopCheck), [list]);
   const stopVerdicts = useStopVerdicts(id, stopChecks);
+  const favoriteEntries = useMemo(() => resolveFavorites(favorites ?? [], list), [favorites, list]);
   const problems = useMemo(() => containerProblems(list, stopVerdicts), [list, stopVerdicts]);
   const counts = useMemo(() => countContainers(list), [list]);
   const stackCounts = useMemo(
@@ -91,6 +96,16 @@ export default function OverviewScreen() {
         />
       }>
       <HealthCard endpointId={id} problems={problems} />
+
+      {favoriteEntries.length > 0 ? (
+        <Section title={t('favorites.title')}>
+          <FavoritesCard
+            endpointId={id}
+            entries={favoriteEntries}
+            onRemove={(name) => void toggleFavorite(name)}
+          />
+        </Section>
+      ) : null}
 
       <Section title={t('overview.atAGlance')}>
         <View style={styles.tiles}>

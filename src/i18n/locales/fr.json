@@ -257,6 +257,15 @@
     "urlRequired": "L’URL de l’instance est obligatoire.",
     "volumeInUse": "Volume utilisé : un conteneur, peut-être arrêté, s’en sert encore. Supprimez-le d’abord."
   },
+  "favorites": {
+    "add": "Ajouter aux favoris",
+    "full": "Favoris complets",
+    "fullMessage": "Un environnement garde au plus {{max}} favoris. Retirez-en un pour ajouter ce conteneur.",
+    "missing": "Introuvable sur cet environnement",
+    "remove": "Retirer des favoris",
+    "removeNamed": "Retirer {{name}} des favoris",
+    "title": "Favoris"
+  },
   "images": {
     "allUpToDate": "Toutes les images sont à jour",
     "cleanUp": "Nettoyer les images",
