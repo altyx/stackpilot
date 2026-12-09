@@ -13,6 +13,8 @@ import {
   runContainerAction,
 } from '../src/api/portainer';
 import { makeContainerInspect, makeEndpoint } from '../src/testing/fixtures';
+import { loadFavorites, saveFavorites } from '../src/favorites/storage';
+import { MAX_FAVORITES } from '../src/lib/favorites';
 import { memory } from '../src/testing/secureStoreMock';
 import { createTestLayout, seedSession } from '../src/testing/TestLayout';
 
@@ -293,5 +295,36 @@ describe('container detail screen', () => {
         jest.useRealTimers();
       }
     });
+  });
+});
+
+describe('container favorite', () => {
+  const lan = 'https://portainer.lan';
+
+  it('pins the container by name, then unpins it', async () => {
+    await renderContainer();
+    fireEvent.press(await screen.findByRole('button', { name: 'Add to favorites' }));
+    // The header takes the new options on the next render.
+    expect(await screen.findByRole('button', { name: 'Remove from favorites' })).toBeOnTheScreen();
+    await waitFor(async () =>
+      expect(await loadFavorites(lan, 1)).toEqual([{ kind: 'container', name: 'web' }]),
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Remove from favorites' }));
+    expect(await screen.findByRole('button', { name: 'Add to favorites' })).toBeOnTheScreen();
+    await waitFor(async () => expect(await loadFavorites(lan, 1)).toEqual([]));
+  });
+
+  it('refuses a new favorite when the environment has its fill', async () => {
+    await saveFavorites(
+      lan,
+      1,
+      Array.from({ length: MAX_FAVORITES }, (_, i) => ({ kind: 'container', name: `c${i}` })),
+    );
+    await renderContainer();
+    fireEvent.press(await screen.findByRole('button', { name: 'Add to favorites' }));
+    expect(Alert.alert).toHaveBeenCalledWith('Favorites full', expect.stringContaining('10'));
+    expect(screen.getByRole('button', { name: 'Add to favorites' })).toBeOnTheScreen();
+    expect(await loadFavorites(lan, 1)).toHaveLength(MAX_FAVORITES);
   });
 });

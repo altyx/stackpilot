@@ -23,6 +23,7 @@ import {
   makeStack,
   makeVolume,
 } from '../src/testing/fixtures';
+import { loadFavorites, saveFavorites } from '../src/favorites/storage';
 import { memory } from '../src/testing/secureStoreMock';
 import { createTestLayout, seedSession } from '../src/testing/TestLayout';
 
@@ -241,5 +242,45 @@ describe('overview screen', () => {
     jest.mocked(fetchImageStatus).mockResolvedValue('updated');
     renderOverview();
     expect(await screen.findByText('All images are up to date')).toBeOnTheScreen();
+  });
+});
+
+describe('overview favorites', () => {
+  const lan = 'https://portainer.lan';
+
+  it('shows no favorites section until a container is pinned', async () => {
+    renderOverview();
+    expect(await screen.findByText('2 containers to check')).toBeOnTheScreen();
+    expect(screen.queryByText('Favorites')).toBeNull();
+  });
+
+  it('lists the favorites with their status, opening their screen', async () => {
+    await saveFavorites(lan, 1, [{ kind: 'container', name: 'web' }]);
+    renderOverview();
+    expect(await screen.findByText('Favorites')).toBeOnTheScreen();
+    fireEvent.press(screen.getByText('Up 2 hours (healthy)'));
+    await waitFor(() => expect(screen).toHavePathname('/endpoints/1/containers/web'));
+  });
+
+  it("keeps a favorite whose container is gone, until it's removed", async () => {
+    await saveFavorites(lan, 1, [
+      { kind: 'container', name: 'web' },
+      { kind: 'container', name: 'cache' },
+    ]);
+    renderOverview();
+    expect(await screen.findByText('Not found on this environment')).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Remove cache from favorites' }));
+    await waitFor(() => expect(screen.queryByText('cache')).toBeNull());
+    await waitFor(async () =>
+      expect(await loadFavorites(lan, 1)).toEqual([{ kind: 'container', name: 'web' }]),
+    );
+  });
+
+  it("leaves another instance's favorites out", async () => {
+    await saveFavorites('https://portainer.example.com', 1, [{ kind: 'container', name: 'web' }]);
+    renderOverview();
+    expect(await screen.findByText('2 containers to check')).toBeOnTheScreen();
+    expect(screen.queryByText('Favorites')).toBeNull();
   });
 });

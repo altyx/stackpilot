@@ -64,17 +64,46 @@ describe('last login', () => {
 });
 
 describe('last endpoint', () => {
+  const lan = 'https://portainer.lan';
+  const cloud = 'https://portainer.example.com';
+
   it('round-trips and survives a sign-out', async () => {
-    await saveLastEndpoint({ baseUrl: 'https://portainer.lan', endpointId: 3 });
+    await saveLastEndpoint(lan, 3);
     await clearSession();
-    await expect(loadLastEndpoint()).resolves.toEqual({
-      baseUrl: 'https://portainer.lan',
-      endpointId: 3,
-    });
+    await expect(loadLastEndpoint(lan)).resolves.toBe(3);
+  });
+
+  it('keeps one environment per instance', async () => {
+    await saveLastEndpoint(lan, 3);
+    await saveLastEndpoint(cloud, 8);
+    await expect(loadLastEndpoint(lan)).resolves.toBe(3);
+    await expect(loadLastEndpoint(cloud)).resolves.toBe(8);
+    await expect(loadLastEndpoint('https://other.lan')).resolves.toBeNull();
   });
 
   it('rejects a malformed record', async () => {
+    await saveLastEndpoint(lan, 3);
+    const [key] = [...memory.keys()].filter((k) => k.startsWith('portainer.lastEndpoint.'));
+    memory.set(key, 'three');
+    await expect(loadLastEndpoint(lan)).resolves.toBeNull();
+  });
+
+  it('moves the single record of earlier versions under its instance', async () => {
+    memory.set('portainer.lastEndpoint', JSON.stringify({ baseUrl: lan, endpointId: 3 }));
+    await expect(loadLastEndpoint(cloud)).resolves.toBeNull();
+    expect(memory.has('portainer.lastEndpoint')).toBe(false);
+    await expect(loadLastEndpoint(lan)).resolves.toBe(3);
+  });
+
+  it('lets a newer value win over the record of earlier versions', async () => {
+    await saveLastEndpoint(lan, 5);
+    memory.set('portainer.lastEndpoint', JSON.stringify({ baseUrl: lan, endpointId: 3 }));
+    await expect(loadLastEndpoint(lan)).resolves.toBe(5);
+  });
+
+  it('drops an unreadable record of earlier versions', async () => {
     memory.set('portainer.lastEndpoint', JSON.stringify({ baseUrl: 'x', endpointId: '3' }));
-    await expect(loadLastEndpoint()).resolves.toBeNull();
+    await expect(loadLastEndpoint('x')).resolves.toBeNull();
+    expect(memory.has('portainer.lastEndpoint')).toBe(false);
   });
 });

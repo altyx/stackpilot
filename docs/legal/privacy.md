@@ -2,7 +2,7 @@
 
 # Privacy Policy
 
-_Last updated: November 6, 2026_
+_Last updated: December 9, 2026_
 
 This policy explains what data the StackPilot mobile application (the "App") uses, where it is kept and which third parties may access it. In short: the publisher collects no data through the App, which communicates directly with your Portainer instance.
 
@@ -20,7 +20,7 @@ To sign you in, the App stores in the device's secure keychain (Keychain on iOS,
 - your Portainer username, if you sign in with your credentials;
 - your access token, or the session token obtained with your password. The password itself is never stored.
 
-It also stores there the identifier of the last environment viewed on that instance, to reopen the App on its containers, as well as your settings, such as the chosen refresh interval, appearance and language.
+It also stores there, for each instance you sign in to, the identifier of the last environment viewed, to reopen the App on it, and the names of the containers you marked as favorites in each environment, to list them on its overview. Your settings, such as the chosen refresh interval, appearance and language, are kept there too.
 
 The information read from your instance (environments, containers, stacks and their Compose files, images, volumes, networks, logs) is displayed without being stored: it stays in memory while you use the App, and is cleared when you sign out or close the App.
 
@@ -28,7 +28,7 @@ This data only leaves the device to be sent directly to your Portainer instance.
 
 ## 3. Retention period
 
-The token is deleted when you sign out, or automatically as soon as your instance rejects it. The instance address, sign-in method and username are kept after you sign out, to pre-fill the next sign-in; so is the identifier of the last environment viewed, to reopen the same environment.
+The token is deleted when you sign out, or automatically as soon as your instance rejects it. The instance address, sign-in method and username are kept after you sign out, to pre-fill the next sign-in; so are, for each instance, the identifier of the last environment viewed and your favorites, which you find again when you sign back in to that instance. A favorite is deleted when you remove it.
 
 On Android, uninstalling the App erases this information. On iOS, the system may keep it in the keychain after the App is uninstalled: it is then found again if you reinstall the App.
 

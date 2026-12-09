@@ -85,6 +85,13 @@ d'écrire du code touchant aux modules Expo.
 - Les réglages de l'application vivent dans `src/settings` et sont persistés
   dans le trousseau, faute d'autre stockage embarqué. Toute nouvelle préférence
   conservée sur l'appareil doit apparaître dans `src/legal/privacy.ts`.
+  Ce qui dépend d'une instance (dernier environnement, favoris) se range sous
+  une clé par instance, construite par `instanceScope(session.baseUrl)` : changer
+  de serveur ne l'efface pas, et la déconnexion non plus.
+- Les favoris (`src/favorites`, logique dans `src/lib/favorites.ts`) désignent
+  un conteneur par son nom, jamais par son id, qui change à chaque recréation.
+  Au plus `MAX_FAVORITES` par environnement ; plein, l'ajout est refusé, aucun
+  favori n'est retiré à la place de l'utilisateur.
 - `Link asChild` d'expo-router fusionne le style de son enfant par
   décomposition d'objet : un style `Pressable` en fonction (`({ pressed }) =>`)
   y est perdu, mise en page comprise. Sous `Link`, ne garder dans la fonction

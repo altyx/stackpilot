@@ -15,6 +15,7 @@ import { ContainerActionsSheet } from '../../../../src/components/ContainerActio
 import { ContainerImageStatus } from '../../../../src/components/ContainerImageStatus';
 import { ContainerLogsSection } from '../../../../src/components/ContainerLogsSection';
 import { ErrorView } from '../../../../src/components/ErrorView';
+import { HeaderFavoriteButton } from '../../../../src/components/HeaderFavoriteButton';
 import { HeaderMenuButton } from '../../../../src/components/HeaderMenuButton';
 import { Loader } from '../../../../src/components/Loader';
 import { Row } from '../../../../src/components/Row';
@@ -27,6 +28,8 @@ import {
 } from '../../../../src/lib/containerActions';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { useFavorites } from '../../../../src/favorites/useFavorites';
+import { isFavorite, MAX_FAVORITES } from '../../../../src/lib/favorites';
 import { inspectName, shortId } from '../../../../src/lib/format';
 import { imageUpdateBlocker } from '../../../../src/lib/recreate';
 import { useEndpointParam } from '../../../../src/navigation/CurrentEndpoint';
@@ -54,6 +57,7 @@ export default function ContainerDetailScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [removeVolumes, setRemoveVolumes] = useState(false);
+  const { favorites, toggle: toggleFavorite } = useFavorites(id);
 
   if (isPending) return <Loader label={t('container.loading')} />;
   if (error) return <ErrorView error={error} onRetry={refetch} />;
@@ -64,6 +68,14 @@ export default function ContainerDetailScreen() {
   const name = inspectName(data);
   const updateBlocker = imageUpdateBlocker(data);
   const busy = action.isPending || recreate.isPending || remove.isPending;
+  const favorite = favorites ? isFavorite(favorites, name) : false;
+
+  /** Full: the user picks which favorite to give up, none goes silently. */
+  function pin() {
+    if (toggleFavorite(name)?.outcome === 'full') {
+      Alert.alert(t('favorites.full'), t('favorites.fullMessage', { max: MAX_FAVORITES }));
+    }
+  }
 
   function execute(next: ContainerAction) {
     setPendingAction(next);
@@ -148,14 +160,18 @@ export default function ContainerDetailScreen() {
       <Stack.Screen
         options={{
           title: '',
-          headerRight: () =>
-            extraActions.length > 0 ? (
-              <HeaderMenuButton
-                accessibilityLabel={t('container.moreActions')}
-                disabled={busy}
-                onPress={() => setMenuOpen(true)}
-              />
-            ) : null,
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <HeaderFavoriteButton active={favorite} disabled={!favorites} onPress={pin} />
+              {extraActions.length > 0 ? (
+                <HeaderMenuButton
+                  accessibilityLabel={t('container.moreActions')}
+                  disabled={busy}
+                  onPress={() => setMenuOpen(true)}
+                />
+              ) : null}
+            </View>
+          ),
         }}
       />
 
@@ -347,6 +363,7 @@ function isKnownState(state: string): state is (typeof KNOWN_STATES)[number] {
 
 const useStyles = createStyles((theme) => ({
   content: { padding: theme.spacing(4), gap: theme.spacing(3), paddingBottom: theme.spacing(10) },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(3) },
   card: { gap: theme.spacing(3) },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(2) },
   state: { color: theme.colors.text, fontSize: 16, fontWeight: '600' },

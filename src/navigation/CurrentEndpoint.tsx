@@ -36,16 +36,14 @@ export function CurrentEndpointProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!baseUrl) return;
     let cancelled = false;
-    void loadLastEndpoint()
+    void loadLastEndpoint(baseUrl)
       .catch(() => null)
       .then((stored) => {
         if (cancelled) return;
         // A screen opened via deep link may have chosen the environment while
         // this was reading: that recent choice wins over the persisted value.
         setState((previous) =>
-          previous?.baseUrl === baseUrl
-            ? previous
-            : { baseUrl, endpointId: stored?.baseUrl === baseUrl ? stored.endpointId : null },
+          previous?.baseUrl === baseUrl ? previous : { baseUrl, endpointId: stored },
         );
       });
     return () => {
@@ -62,7 +60,7 @@ export function CurrentEndpointProvider({ children }: { children: ReactNode }) {
       const key = `${baseUrl}#${endpointId}`;
       if (saved.current === key) return;
       saved.current = key;
-      saveLastEndpoint({ baseUrl, endpointId }).catch(() => {
+      saveLastEndpoint(baseUrl, endpointId).catch(() => {
         saved.current = null;
       });
     },

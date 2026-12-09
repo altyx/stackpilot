@@ -1,8 +1,10 @@
 import * as SecureStore from 'expo-secure-store';
 import type { AuthMode, Session } from '../api/types';
+import { instanceScope } from '../lib/instanceScope';
 
 const SESSION_KEY = 'portainer.session';
 const LAST_LOGIN_KEY = 'portainer.lastLogin';
+/** Prefix of the per-instance keys; alone, the record of earlier versions. */
 const LAST_ENDPOINT_KEY = 'portainer.lastEndpoint';
 
 /** What's used to pre-fill the login form — never the token. */
@@ -57,30 +59,51 @@ export async function clearSession(): Promise<void> {
   await SecureStore.deleteItemAsync(SESSION_KEY);
 }
 
-/**
- * Last opened environment, tied to its instance: an environment id only
- * makes sense on the instance that assigned it.
- */
-export interface LastEndpoint {
-  baseUrl: string;
-  endpointId: number;
+/** Key of the last environment viewed, one per instance. */
+function lastEndpointKey(baseUrl: string): string {
+  return `${LAST_ENDPOINT_KEY}.${instanceScope(baseUrl)}`;
 }
 
-export async function saveLastEndpoint(lastEndpoint: LastEndpoint): Promise<void> {
+/**
+ * Remembers the last environment viewed on an instance. One key per
+ * instance: an environment id only makes sense on the instance that
+ * assigned it, and switching to another instance must not erase it.
+ */
+export async function saveLastEndpoint(baseUrl: string, endpointId: number): Promise<void> {
   // Survives `clearSession`, like `LAST_LOGIN_KEY`: signing back into the
   // same instance reopens the last environment viewed.
-  await SecureStore.setItemAsync(LAST_ENDPOINT_KEY, JSON.stringify(lastEndpoint), {
+  await SecureStore.setItemAsync(lastEndpointKey(baseUrl), String(endpointId), {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
 }
 
-export async function loadLastEndpoint(): Promise<LastEndpoint | null> {
+export async function loadLastEndpoint(baseUrl: string): Promise<number | null> {
+  await migrateLegacyLastEndpoint();
+  const raw = await SecureStore.getItemAsync(lastEndpointKey(baseUrl));
+  const endpointId = Number(raw);
+  return raw && Number.isInteger(endpointId) ? endpointId : null;
+}
+
+/**
+ * Earlier versions kept a single record, for the last instance only: it
+ * moves under that instance's key, unless a newer value already sits there.
+ */
+async function migrateLegacyLastEndpoint(): Promise<void> {
   const raw = await SecureStore.getItemAsync(LAST_ENDPOINT_KEY);
-  if (!raw) return null;
+  if (!raw) return;
   try {
-    const parsed = JSON.parse(raw) as LastEndpoint;
-    return parsed.baseUrl && Number.isInteger(parsed.endpointId) ? parsed : null;
+    const legacy = JSON.parse(raw) as { baseUrl?: unknown; endpointId?: unknown };
+    if (
+      typeof legacy.baseUrl === 'string' &&
+      legacy.baseUrl &&
+      typeof legacy.endpointId === 'number' &&
+      Number.isInteger(legacy.endpointId) &&
+      !(await SecureStore.getItemAsync(lastEndpointKey(legacy.baseUrl)))
+    ) {
+      await saveLastEndpoint(legacy.baseUrl, legacy.endpointId);
+    }
   } catch {
-    return null;
+    // An unreadable record has nothing worth keeping.
   }
+  await SecureStore.deleteItemAsync(LAST_ENDPOINT_KEY);
 }

@@ -248,6 +248,15 @@
     "urlRequired": "The instance URL is required.",
     "volumeInUse": "Volume in use: a container, maybe a stopped one, still uses it. Delete it first."
   },
+  "favorites": {
+    "add": "Add to favorites",
+    "full": "Favorites full",
+    "fullMessage": "An environment keeps up to {{max}} favorites. Remove one to add this container.",
+    "missing": "Not found on this environment",
+    "remove": "Remove from favorites",
+    "removeNamed": "Remove {{name}} from favorites",
+    "title": "Favorites"
+  },
   "images": {
     "allUpToDate": "All images are up to date",
     "cleanUp": "Clean up images",
