@@ -1,4 +1,4 @@
-import { makeContainer } from '../testing/fixtures';
+import { makeContainer, makeContainerInspect } from '../testing/fixtures';
 import type { StackOverview } from './stacks';
 import {
   containerHealth,
@@ -6,6 +6,8 @@ import {
   countContainers,
   countStackStates,
   exitCode,
+  needsStopCheck,
+  stoppedOnPurpose,
 } from './overview';
 
 describe('containerHealth', () => {
@@ -29,16 +31,24 @@ describe('exitCode', () => {
 
 describe('containerProblems', () => {
   const exited = (name: string, code: number) =>
-    makeContainer({ Names: [`/${name}`], State: 'exited', Status: `Exited (${code}) 1 hour ago` });
+    makeContainer({
+      Id: name,
+      Names: [`/${name}`],
+      State: 'exited',
+      Status: `Exited (${code}) 1 hour ago`,
+    });
 
   it('flags unhealthy, looping, crashed and dead containers, most urgent first', () => {
-    const problems = containerProblems([
-      makeContainer({ Names: ['/ok'], Status: 'Up 2 hours (healthy)' }),
-      exited('crashed', 1),
-      makeContainer({ Names: ['/zombie'], State: 'dead', Status: 'Dead' }),
-      makeContainer({ Names: ['/loop'], State: 'restarting', Status: 'Restarting (1) 5 s ago' }),
-      makeContainer({ Names: ['/sick'], Status: 'Up 1 hour (unhealthy)' }),
-    ]);
+    const problems = containerProblems(
+      [
+        makeContainer({ Names: ['/ok'], Status: 'Up 2 hours (healthy)' }),
+        exited('crashed', 1),
+        makeContainer({ Names: ['/zombie'], State: 'dead', Status: 'Dead' }),
+        makeContainer({ Names: ['/loop'], State: 'restarting', Status: 'Restarting (1) 5 s ago' }),
+        makeContainer({ Names: ['/sick'], Status: 'Up 1 hour (unhealthy)' }),
+      ],
+      new Map([['crashed', false]]),
+    );
     expect(problems.map((p) => [p.container.Names[0], p.kind])).toEqual([
       ['/sick', 'unhealthy'],
       ['/loop', 'restarting'],
@@ -47,14 +57,70 @@ describe('containerProblems', () => {
     ]);
   });
 
-  it('ignores requested stops, but not a SIGKILL', () => {
-    const kinds = containerProblems([
-      exited('clean', 0),
-      exited('sigint', 130),
-      exited('sigterm', 143),
-      exited('oom', 137),
-    ]).map((p) => p.container.Names[0]);
-    expect(kinds).toEqual(['/oom']);
+  it('flags an unclean exit only once its inspect rules out a requested stop', () => {
+    const names = containerProblems(
+      [exited('clean', 0), exited('stopped', 137), exited('crashed', 1), exited('pending', 2)],
+      new Map([
+        ['stopped', true],
+        ['crashed', false],
+      ]),
+    ).map((p) => p.container.Names[0]);
+    expect(names).toEqual(['/crashed']);
+  });
+});
+
+describe('needsStopCheck', () => {
+  it('picks exited containers whose code a requested stop does not explain', () => {
+    const exited = (code: number) =>
+      makeContainer({ State: 'exited', Status: `Exited (${code}) 1 hour ago` });
+    expect([0, 130, 143].map((code) => needsStopCheck(exited(code)))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(needsStopCheck(exited(137))).toBe(true);
+    expect(needsStopCheck(exited(1))).toBe(true);
+    expect(needsStopCheck(makeContainer({ Status: 'Up 2 hours' }))).toBe(false);
+  });
+});
+
+describe('stoppedOnPurpose', () => {
+  const inspect = (
+    exitCode: number,
+    restart: string,
+    extra: { oom?: boolean; maxRetries?: number; restarts?: number } = {},
+  ) =>
+    makeContainerInspect({
+      RestartCount: extra.restarts ?? 0,
+      State: {
+        Status: 'exited',
+        Running: false,
+        Paused: false,
+        Restarting: false,
+        ExitCode: exitCode,
+        OOMKilled: extra.oom ?? false,
+        StartedAt: '2026-09-16T14:05:00Z',
+        FinishedAt: '2026-09-16T15:05:00Z',
+      },
+      HostConfig: { RestartPolicy: { Name: restart, MaximumRetryCount: extra.maxRetries ?? 0 } },
+    });
+
+  it('takes a SIGKILL for a stop past its timeout, unless out of memory', () => {
+    expect(stoppedOnPurpose(inspect(137, 'no'))).toBe(true);
+    expect(stoppedOnPurpose(inspect(137, 'always', { oom: true }))).toBe(false);
+  });
+
+  it('reads a stop from a restart policy Docker did not apply', () => {
+    expect(stoppedOnPurpose(inspect(1, 'always'))).toBe(true);
+    expect(stoppedOnPurpose(inspect(1, 'unless-stopped'))).toBe(true);
+    expect(stoppedOnPurpose(inspect(1, 'on-failure'))).toBe(true);
+    expect(stoppedOnPurpose(inspect(1, 'on-failure', { maxRetries: 3, restarts: 1 }))).toBe(true);
+  });
+
+  it('keeps a crash when nothing points to a stop', () => {
+    expect(stoppedOnPurpose(inspect(1, 'no'))).toBe(false);
+    expect(stoppedOnPurpose(inspect(1, ''))).toBe(false);
+    expect(stoppedOnPurpose(inspect(1, 'on-failure', { maxRetries: 3, restarts: 3 }))).toBe(false);
   });
 });
 

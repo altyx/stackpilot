@@ -9,16 +9,23 @@ woken up on demand. A reliable alert has to come from the outside.
 
 ## What triggers an alert
 
-| Docker event                | Alert                      |
-| --------------------------- | -------------------------- |
-| `die` with an exit code ≠ 0 | Exited abnormally (code N) |
-| `health_status: unhealthy`  | Became unhealthy           |
-| `oom`                       | Out of memory (OOM)        |
-| `restart`                   | Restarted                  |
+| Docker event                               | Alert                      |
+| ------------------------------------------ | -------------------------- |
+| `die` with an exit code ≠ 0, not requested | Exited abnormally (code N) |
+| `health_status: unhealthy`                 | Became unhealthy           |
+| `oom`                                      | Out of memory (OOM)        |
+| `restart`                                  | Restarted                  |
 
-A `die` with code 0 is **deliberately ignored**: it is a requested stop,
-typically from the app. Without this filter, every intentional action would
-trigger an alert.
+A requested stop is **deliberately ignored**, whatever its exit code. Every
+stop asked of Docker (`docker stop`, `docker kill`, `compose down`, the app's
+buttons) emits a `kill` event before the `die`, while a crash or an OOM dies
+without one. The exit code alone can't tell them apart: a process that doesn't
+trap SIGTERM, such as a shell running as PID 1, is killed when the stop times
+out and exits with 137, and some apps exit with 1 when asked to stop. Without
+this filter, every intentional action would trigger an alert.
+
+A `kill` with `SIGHUP`, `SIGUSR1` or `SIGUSR2` doesn't count: those signals
+usually ask an app to reload, not to stop.
 
 The same alert for the same container is not repeated within
 `DEDUPE_SECONDS`, otherwise a container stuck in a restart loop would flood the
