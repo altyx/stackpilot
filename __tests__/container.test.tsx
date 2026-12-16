@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import * as Clipboard from 'expo-clipboard';
-import { Alert, Share, Text } from 'react-native';
+import { Alert, Linking, Share, Text } from 'react-native';
 import ContainerDetailScreen from '../app/endpoints/[endpointId]/containers/[containerId]';
 import {
   fetchContainerLogs,
@@ -237,6 +237,93 @@ describe('container detail screen', () => {
       jest.mocked(fetchContainerStats).mockResolvedValue(stats(40, 300_000_000));
       fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
       expect(await screen.findByText('40%')).toBeOnTheScreen();
+    });
+  });
+
+  describe('inspect details', () => {
+    it('keeps variables folded, then hides credential values until tapped', async () => {
+      jest.mocked(inspectContainer).mockResolvedValue(
+        makeContainerInspect({
+          Id: 'old',
+          Config: {
+            ...makeContainerInspect().Config,
+            Env: ['TZ=Europe/Paris', 'DB_PASSWORD=hunter2'],
+          },
+        }),
+      );
+      await renderContainer();
+      expect(screen.queryByText('TZ')).toBeNull();
+
+      fireEvent.press(screen.getByRole('button', { name: /Environment variables/ }));
+      expect(screen.getByText('Europe/Paris')).toBeOnTheScreen();
+      expect(screen.queryByText('hunter2')).toBeNull();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Show DB_PASSWORD' }));
+      expect(screen.getByText('hunter2')).toBeOnTheScreen();
+    });
+
+    it("opens a published port on Portainer's host for a local environment", async () => {
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+      jest.mocked(inspectContainer).mockResolvedValue(
+        makeContainerInspect({
+          Id: 'old',
+          NetworkSettings: {
+            Networks: {},
+            Ports: { '80/tcp': [{ HostIp: '0.0.0.0', HostPort: '8080' }], '9000/tcp': null },
+          },
+        }),
+      );
+      await renderContainer();
+
+      expect(await screen.findByText('80/tcp')).toBeOnTheScreen();
+      expect(screen.getByText('not published')).toBeOnTheScreen();
+      fireEvent.press(
+        await screen.findByRole('button', { name: 'Open http://portainer.lan:8080' }),
+      );
+      expect(openURL).toHaveBeenCalledWith('http://portainer.lan:8080');
+    });
+
+    it("prefers the environment's public address for port links", async () => {
+      jest
+        .mocked(listEndpoints)
+        .mockResolvedValue([makeEndpoint({ Id: 1, PublicURL: 'apps.lan' })]);
+      jest.mocked(inspectContainer).mockResolvedValue(
+        makeContainerInspect({
+          Id: 'old',
+          NetworkSettings: { Networks: {}, Ports: { '80/tcp': [{ HostPort: '8080' }] } },
+        }),
+      );
+      await renderContainer();
+      expect(
+        await screen.findByRole('button', { name: 'Open http://apps.lan:8080' }),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows what the failing healthcheck printed', async () => {
+      const base = makeContainerInspect();
+      jest.mocked(inspectContainer).mockResolvedValue({
+        ...base,
+        Id: 'old',
+        State: {
+          ...base.State,
+          Health: {
+            Status: 'unhealthy',
+            FailingStreak: 3,
+            Log: [
+              {
+                Start: '2026-12-16T10:00:00Z',
+                End: '2026-12-16T10:00:01Z',
+                ExitCode: 1,
+                Output: 'curl: (7) Failed to connect\n',
+              },
+            ],
+          },
+        },
+      });
+      await renderContainer();
+      expect(screen.getByText('3 failed checks in a row')).toBeOnTheScreen();
+      expect(screen.getByText('Failed (exit 1)')).toBeOnTheScreen();
+      expect(screen.getByText('curl: (7) Failed to connect')).toBeOnTheScreen();
     });
   });
 

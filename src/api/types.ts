@@ -41,6 +41,11 @@ export interface Endpoint {
    * Business Edition: the field is absent from Community Edition payloads.
    */
   EnableImageNotification?: boolean;
+  /**
+   * Address set in Portainer as the environment's public IP: where it opens
+   * published ports. Empty when not set.
+   */
+  PublicURL?: string;
 }
 
 export interface DockerSnapshot {
@@ -219,6 +224,17 @@ export interface VolumeListResponse {
 }
 
 /** Subset of `GET /containers/{id}/json` used by the app. */
+/** Host side of published ports, keyed `80/tcp`, as Docker reports them. */
+export type PortBindings = Record<string, { HostIp?: string; HostPort?: string }[] | null>;
+
+/** One healthcheck run, as Docker keeps the last few. */
+export interface HealthLogEntry {
+  Start: string;
+  End: string;
+  ExitCode: number;
+  Output: string;
+}
+
 export interface ContainerInspect {
   Id: string;
   Name: string;
@@ -236,18 +252,22 @@ export interface ContainerInspect {
     OOMKilled?: boolean;
     StartedAt: string;
     FinishedAt: string;
-    Health?: { Status: string; FailingStreak: number };
+    Health?: { Status: string; FailingStreak: number; Log?: HealthLogEntry[] | null };
   };
   Config: {
     Image: string;
     Env: string[] | null;
     Cmd: string[] | null;
     Labels: Record<string, string>;
+    /** Ports the image declares, keyed `80/tcp`; published or not. */
+    ExposedPorts?: Record<string, object> | null;
   };
   HostConfig: {
     RestartPolicy?: { Name: string; MaximumRetryCount: number };
     NetworkMode?: string;
     AutoRemove?: boolean;
+    /** Configured bindings, keyed `80/tcp`: what a stopped container would publish. */
+    PortBindings?: PortBindings | null;
   };
   Mounts: {
     Type: string;
@@ -257,6 +277,8 @@ export interface ContainerInspect {
   }[];
   NetworkSettings: {
     Networks: Record<string, { IPAddress: string; Gateway: string }>;
+    /** Bindings in effect while running, keyed `80/tcp`; `null` when only exposed. */
+    Ports?: PortBindings | null;
   };
   /** Added by Portainer's proxy on the container running Portainer itself. */
   IsPortainer?: boolean;
