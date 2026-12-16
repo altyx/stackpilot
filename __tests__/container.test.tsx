@@ -5,6 +5,7 @@ import { Alert, Share, Text } from 'react-native';
 import ContainerDetailScreen from '../app/endpoints/[endpointId]/containers/[containerId]';
 import {
   fetchContainerLogs,
+  fetchContainerStats,
   fetchImageStatus,
   inspectContainer,
   listEndpoints,
@@ -12,6 +13,7 @@ import {
   removeContainer,
   runContainerAction,
 } from '../src/api/portainer';
+import type { ContainerStatsResponse } from '../src/api/types';
 import { makeContainerInspect, makeEndpoint } from '../src/testing/fixtures';
 import { loadFavorites, saveFavorites } from '../src/favorites/storage';
 import { MAX_FAVORITES } from '../src/lib/favorites';
@@ -31,6 +33,7 @@ jest.mock('../src/api/portainer', () => ({
   inspectContainer: jest.fn(),
   fetchImageStatus: jest.fn(),
   fetchContainerLogs: jest.fn(),
+  fetchContainerStats: jest.fn(),
   recreateContainer: jest.fn(),
   runContainerAction: jest.fn(),
   removeContainer: jest.fn(),
@@ -65,7 +68,17 @@ beforeEach(() => {
     );
   jest.mocked(listEndpoints).mockResolvedValue([makeEndpoint({ Id: 1 })]);
   jest.mocked(fetchContainerLogs).mockResolvedValue([]);
+  jest.mocked(fetchContainerStats).mockResolvedValue(stats(25, 300_000_000));
 });
+
+/** A reading where the container used `cpu` % of one core on a 2-core host. */
+function stats(cpu: number, memory: number): ContainerStatsResponse {
+  return {
+    cpu_stats: { cpu_usage: { total_usage: cpu * 20 }, system_cpu_usage: 4_000, online_cpus: 2 },
+    precpu_stats: { cpu_usage: { total_usage: 0 }, system_cpu_usage: 0 },
+    memory_stats: { usage: memory, limit: 1_000_000_000 },
+  };
+}
 
 describe('container detail screen', () => {
   it('shows no image status when the environment has no indicator', async () => {
@@ -195,6 +208,36 @@ describe('container detail screen', () => {
       .mockResolvedValue(makeContainerInspect({ Id: 'old', IsPortainer: true }));
     await renderContainer();
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+
+  describe('live usage', () => {
+    it('shows the latest CPU and memory reading of a running container', async () => {
+      await renderContainer();
+      expect(await screen.findByText('25%')).toBeOnTheScreen();
+      expect(screen.getByText('300 MB of 1.0 GB')).toBeOnTheScreen();
+      expect(fetchContainerStats).toHaveBeenCalledWith(expect.anything(), 1, 'old');
+    });
+
+    it('reads nothing from a stopped container', async () => {
+      jest.mocked(inspectContainer).mockResolvedValue(
+        makeContainerInspect({
+          Id: 'old',
+          State: { ...makeContainerInspect().State, Status: 'exited', Running: false },
+        }),
+      );
+      await renderContainer();
+      expect(screen.queryByText('Live usage')).toBeNull();
+      expect(fetchContainerStats).not.toHaveBeenCalled();
+    });
+
+    it('says when a reading fails, with a retry', async () => {
+      jest.mocked(fetchContainerStats).mockRejectedValue(new Error('Stats refused'));
+      await renderContainer();
+      expect(await screen.findByText('Stats refused')).toBeOnTheScreen();
+      jest.mocked(fetchContainerStats).mockResolvedValue(stats(40, 300_000_000));
+      fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByText('40%')).toBeOnTheScreen();
+    });
   });
 
   describe('logs', () => {

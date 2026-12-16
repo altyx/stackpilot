@@ -153,6 +153,16 @@
       "restart": "{{name}} will restart and be briefly unavailable.",
       "stop": "{{name}} will stay stopped until it is started again."
     },
+    "live": {
+      "cpu": "CPU",
+      "footnote_one": "Read every {{seconds}} s over the last minute. 100% means one full core.",
+      "footnote_other": "Read every {{seconds}} s over the last {{count}} minutes. 100% means one full core.",
+      "measuring": "Reading usage…",
+      "memory": "Memory",
+      "memoryOfLimit": "{{used}} of {{limit}}",
+      "readingFailed": "The last reading failed: trying again.",
+      "title": "Live usage"
+    },
     "loading": "Loading container…",
     "menu": {
       "kill": {
