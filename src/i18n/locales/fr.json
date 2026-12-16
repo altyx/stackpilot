@@ -153,6 +153,17 @@
       "restart": "{{name}} va redémarrer et être brièvement indisponible.",
       "stop": "{{name}} restera arrêté jusqu’à son prochain démarrage."
     },
+    "live": {
+      "cpu": "CPU",
+      "footnote_one": "Relevé toutes les {{seconds}} s sur la dernière minute. 100 % correspond à un cœur entier.",
+      "footnote_many": "Relevé toutes les {{seconds}} s sur les {{count}} dernières minutes. 100 % correspond à un cœur entier.",
+      "footnote_other": "Relevé toutes les {{seconds}} s sur les {{count}} dernières minutes. 100 % correspond à un cœur entier.",
+      "measuring": "Lecture de l’utilisation…",
+      "memory": "Mémoire",
+      "memoryOfLimit": "{{used}} sur {{limit}}",
+      "readingFailed": "Le dernier relevé a échoué : nouvel essai en cours.",
+      "title": "Utilisation en direct"
+    },
     "loading": "Chargement du conteneur…",
     "menu": {
       "kill": {

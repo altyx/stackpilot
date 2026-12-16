@@ -17,6 +17,7 @@ import { ContainerLogsSection } from '../../../../src/components/ContainerLogsSe
 import { ErrorView } from '../../../../src/components/ErrorView';
 import { HeaderFavoriteButton } from '../../../../src/components/HeaderFavoriteButton';
 import { HeaderMenuButton } from '../../../../src/components/HeaderMenuButton';
+import { LiveStatsCard } from '../../../../src/components/LiveStatsCard';
 import { Loader } from '../../../../src/components/Loader';
 import { Row } from '../../../../src/components/Row';
 import { StatusDot } from '../../../../src/components/StatusDot';
@@ -249,6 +250,9 @@ export default function ContainerDetailScreen() {
           </>
         )}
       </Card>
+
+      {/* A stopped container uses nothing: there is nothing to draw. */}
+      {running ? <LiveStatsCard endpointId={id} containerId={containerId} /> : null}
 
       <Card>
         <Row label={t('container.id')} value={shortId(data.Id)} />

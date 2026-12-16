@@ -32,6 +32,13 @@ import { mapSettled } from '../lib/concurrency';
 import { containerName } from '../lib/format';
 import { stoppedOnPurpose } from '../lib/overview';
 import { mergeLogLines, sinceParam, type LogLine, type LogRange } from '../lib/logs';
+import {
+  appendLiveSample,
+  LIVE_SAMPLE_INTERVAL_MS,
+  LIVE_WINDOW_MS,
+  toLiveSample,
+  type LiveSample,
+} from '../lib/liveStats';
 import type {
   ContainerAction,
   ContainerInspect,
@@ -89,6 +96,8 @@ export function queryKeysFor(baseUrl: string) {
     containerStatsAll: (endpointId: number) => [baseUrl, 'containerStats', endpointId] as const,
     containerStats: (endpointId: number, containerIds: string) =>
       [baseUrl, 'containerStats', endpointId, containerIds] as const,
+    liveStats: (endpointId: number, containerId: string) =>
+      [baseUrl, 'liveStats', endpointId, containerId] as const,
   };
 }
 
@@ -334,6 +343,37 @@ export function useContainerStats(endpointId: number, containers: ContainerSumma
     },
     enabled: !!session && containers.length > 0,
     staleTime: 30_000,
+  });
+}
+
+/**
+ * Recent resource readings of one container, polled while `enabled`. Each
+ * poll appends to the cached window instead of replacing it, so the curve
+ * builds up from one reading to the next; readings older than the window
+ * fall off.
+ */
+export function useLiveContainerStats(
+  endpointId: number,
+  containerId: string,
+  { enabled }: { enabled: boolean },
+) {
+  const { session, queryKeys } = useApi();
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.liveStats(endpointId, containerId);
+  return useQuery({
+    queryKey,
+    queryFn: async () => {
+      const stats = await fetchContainerStats(requireSession(session), endpointId, containerId);
+      const previous = queryClient.getQueryData<LiveSample[]>(queryKey) ?? [];
+      return appendLiveSample(previous, toLiveSample(stats, Date.now()));
+    },
+    enabled: !!session && enabled,
+    refetchInterval: enabled ? LIVE_SAMPLE_INTERVAL_MS : false,
+    // The next poll is the retry: retrying in between would only stack
+    // requests on a host that already answers slowly.
+    retry: false,
+    // Back on the screen within the window, the curve resumes where it was.
+    gcTime: LIVE_WINDOW_MS,
   });
 }
 
