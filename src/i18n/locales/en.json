@@ -323,6 +323,17 @@
     "englishOnly": "",
     "lastUpdated": "Last updated: {{date}}"
   },
+  "lock": {
+    "enablePrompt": "Confirm it's you to lock StackPilot",
+    "errors": {
+      "failed": "Couldn't confirm it's you. Try again.",
+      "lockout": "Too many attempts. Unlock your device with its passcode, then try again."
+    },
+    "hint": "Unlock it with Face ID, your fingerprint or your device passcode.",
+    "prompt": "Unlock StackPilot",
+    "title": "StackPilot is locked",
+    "unlock": "Unlock"
+  },
   "login": {
     "accessToken": "Access token",
     "apiKeyHint": "Create an access token in Portainer › My account › Access tokens. It never expires and can be revoked on the server.",
@@ -521,12 +532,20 @@
       "seconds": "Every {{count}} seconds"
     },
     "language": "Language",
+    "lock": "Lock the app",
+    "lockFailed": "Lock not turned on",
+    "lockFailedHint": "Couldn't confirm it's you. Try again.",
+    "lockHint_one": "Asks for Face ID, a fingerprint or the device passcode when StackPilot opens, and after {{count}} second away",
+    "lockHint_other": "Asks for Face ID, a fingerprint or the device passcode when StackPilot opens, and after {{count}} seconds away",
+    "lockUnavailable": "No screen lock on this device",
+    "lockUnavailableHint": "First set a passcode, Face ID or a fingerprint in the device settings.",
     "notifications": "Notifications",
     "privacy": "Privacy policy",
     "refresh": "Refresh",
     "refreshHint": "The container list updates on its own. A longer interval saves battery and mobile data; in manual mode, pull the list down to refresh it.",
     "reportProblem": "Report a problem",
     "reportProblemHint": "Opens GitHub with the version and device pre-filled — nothing about your instance",
+    "security": "Security",
     "servers": "Portainer servers",
     "sourceCode": "Source code",
     "terms": "Terms of use",

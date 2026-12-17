@@ -3,6 +3,7 @@ import { Slot, Stack } from 'expo-router';
 import { AuthProvider } from '../auth/AuthContext';
 import { LanguageProvider } from '../components/LanguageProvider';
 import { ThemeProvider } from '../components/ThemeProvider';
+import { AppLockProvider } from '../lock/AppLockContext';
 import { CurrentEndpointProvider } from '../navigation/CurrentEndpoint';
 import { SettingsProvider } from '../settings/SettingsContext';
 import { instanceScope } from '../lib/instanceScope';
@@ -23,11 +24,13 @@ export function createTestLayout(queryClient: QueryClient, { withHeader = false 
         <SettingsProvider>
           <LanguageProvider>
             <ThemeProvider>
-              <AuthProvider>
-                <CurrentEndpointProvider>
-                  {withHeader ? <Stack /> : <Slot />}
-                </CurrentEndpointProvider>
-              </AuthProvider>
+              <AppLockProvider>
+                <AuthProvider>
+                  <CurrentEndpointProvider>
+                    {withHeader ? <Stack /> : <Slot />}
+                  </CurrentEndpointProvider>
+                </AuthProvider>
+              </AppLockProvider>
             </ThemeProvider>
           </LanguageProvider>
         </SettingsProvider>

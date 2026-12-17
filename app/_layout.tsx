@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../src/auth/AuthContext';
 import { CurrentEndpointProvider } from '../src/navigation/CurrentEndpoint';
 import { LanguageProvider } from '../src/components/LanguageProvider';
+import { AppLockProvider } from '../src/lock/AppLockContext';
 import { ThemeProvider } from '../src/components/ThemeProvider';
 import { RootNavigator } from '../src/navigation/RootNavigator';
 import { SettingsProvider } from '../src/settings/SettingsContext';
@@ -41,11 +42,13 @@ export default function RootLayout() {
           <SettingsProvider>
             <LanguageProvider>
               <ThemeProvider>
-                <AuthProvider>
-                  <CurrentEndpointProvider>
-                    <RootNavigator />
-                  </CurrentEndpointProvider>
-                </AuthProvider>
+                <AppLockProvider>
+                  <AuthProvider>
+                    <CurrentEndpointProvider>
+                      <RootNavigator />
+                    </CurrentEndpointProvider>
+                  </AuthProvider>
+                </AppLockProvider>
               </ThemeProvider>
             </LanguageProvider>
           </SettingsProvider>

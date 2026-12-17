@@ -17,10 +17,20 @@ describe('loadSettings', () => {
   });
 
   it('restores known choices, including manual refresh', async () => {
-    const choices = { refreshIntervalMs: 60_000, appearance: 'light', language: 'fr' } as const;
+    const choices = {
+      refreshIntervalMs: 60_000,
+      appearance: 'light',
+      language: 'fr',
+      appLock: true,
+    } as const;
     memory.set('app.settings', JSON.stringify(choices));
     await expect(loadSettings()).resolves.toEqual(choices);
-    const manual = { refreshIntervalMs: null, appearance: 'dark', language: 'en' } as const;
+    const manual = {
+      refreshIntervalMs: null,
+      appearance: 'dark',
+      language: 'en',
+      appLock: false,
+    } as const;
     memory.set('app.settings', JSON.stringify(manual));
     await expect(loadSettings()).resolves.toEqual(manual);
   });
@@ -35,14 +45,17 @@ describe('loadSettings', () => {
     });
     memory.set('app.settings', JSON.stringify({ language: 'de' }));
     await expect(loadSettings()).resolves.toEqual(DEFAULT_SETTINGS);
+    memory.set('app.settings', JSON.stringify({ appLock: 'yes' }));
+    await expect(loadSettings()).resolves.toEqual(DEFAULT_SETTINGS);
   });
 
-  it('keeps the interval saved before the appearance and language existed', async () => {
+  it('keeps the interval saved before the other preferences existed', async () => {
     memory.set('app.settings', JSON.stringify({ refreshIntervalMs: null }));
     await expect(loadSettings()).resolves.toEqual({
       refreshIntervalMs: null,
       appearance: 'system',
       language: 'en',
+      appLock: false,
     });
   });
 
@@ -56,9 +69,14 @@ describe('loadSettings', () => {
 
 describe('saveSettings', () => {
   it('writes JSON, restricted to this device', async () => {
-    await saveSettings({ refreshIntervalMs: null, appearance: 'light', language: 'fr' });
+    await saveSettings({
+      refreshIntervalMs: null,
+      appearance: 'light',
+      language: 'fr',
+      appLock: true,
+    });
     expect(memory.get('app.settings')).toBe(
-      '{"refreshIntervalMs":null,"appearance":"light","language":"fr"}',
+      '{"refreshIntervalMs":null,"appearance":"light","language":"fr","appLock":true}',
     );
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith('app.settings', expect.any(String), {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,

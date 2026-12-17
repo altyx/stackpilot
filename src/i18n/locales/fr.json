@@ -338,6 +338,17 @@
     "englishOnly": "Ce texte n’existe qu’en anglais : c’est cette version qui fait foi.",
     "lastUpdated": "Dernière mise à jour : {{date}}"
   },
+  "lock": {
+    "enablePrompt": "Confirmez votre identité pour verrouiller StackPilot",
+    "errors": {
+      "failed": "Impossible de confirmer votre identité. Réessayez.",
+      "lockout": "Trop de tentatives. Déverrouillez l’appareil avec son code, puis réessayez."
+    },
+    "hint": "Déverrouillez-la avec Face ID, votre empreinte ou le code de l’appareil.",
+    "prompt": "Déverrouiller StackPilot",
+    "title": "StackPilot est verrouillée",
+    "unlock": "Déverrouiller"
+  },
   "login": {
     "accessToken": "Jeton d’accès",
     "apiKeyHint": "Créez un jeton d’accès dans Portainer › My account › Access tokens. Il n’expire jamais et se révoque sur le serveur.",
@@ -552,12 +563,21 @@
       "seconds": "Toutes les {{count}} secondes"
     },
     "language": "Langue",
+    "lock": "Verrouiller l’app",
+    "lockFailed": "Verrouillage non activé",
+    "lockFailedHint": "Impossible de confirmer votre identité. Réessayez.",
+    "lockHint_many": "Demande Face ID, une empreinte ou le code de l’appareil à l’ouverture de StackPilot, et après {{count}} secondes d’absence",
+    "lockHint_one": "Demande Face ID, une empreinte ou le code de l’appareil à l’ouverture de StackPilot, et après {{count}} seconde d’absence",
+    "lockHint_other": "Demande Face ID, une empreinte ou le code de l’appareil à l’ouverture de StackPilot, et après {{count}} secondes d’absence",
+    "lockUnavailable": "Aucun verrouillage sur cet appareil",
+    "lockUnavailableHint": "Réglez d’abord un code, Face ID ou une empreinte dans les réglages de l’appareil.",
     "notifications": "Notifications",
     "privacy": "Politique de confidentialité",
     "refresh": "Actualisation",
     "refreshHint": "La liste des conteneurs se met à jour toute seule. Un intervalle plus long économise la batterie et les données mobiles ; en mode manuel, tirez la liste vers le bas pour l’actualiser.",
     "reportProblem": "Signaler un problème",
     "reportProblemHint": "Ouvre GitHub avec la version et l’appareil préremplis — rien sur votre instance",
+    "security": "Sécurité",
     "servers": "Serveurs Portainer",
     "sourceCode": "Code source",
     "terms": "Conditions d’utilisation",

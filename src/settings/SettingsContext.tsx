@@ -12,6 +12,12 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './s
 
 interface SettingsState {
   settings: Settings;
+  /**
+   * Whether the stored settings have been read. Most preferences can show
+   * their default meanwhile; the app lock can't, or the first screen would
+   * appear before the lock.
+   */
+  loaded: boolean;
   update: (patch: Partial<Settings>) => void;
 }
 
@@ -21,14 +27,17 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // Default values apply while the stored ones are re-read: a display
   // preference doesn't justify delaying the first screen.
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [loaded, setLoaded] = useState(false);
   const current = useRef(settings);
   const changed = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     void loadSettings().then((stored) => {
+      if (cancelled) return;
+      setLoaded(true);
       // A setting changed while re-reading is more recent than the re-read.
-      if (cancelled || changed.current) return;
+      if (changed.current) return;
       current.current = stored;
       setSettings(stored);
     });
@@ -48,7 +57,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const value = useMemo<SettingsState>(() => ({ settings, update }), [settings, update]);
+  const value = useMemo<SettingsState>(
+    () => ({ settings, loaded, update }),
+    [settings, loaded, update],
+  );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

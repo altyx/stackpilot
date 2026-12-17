@@ -2,7 +2,7 @@
 
 # Privacy Policy
 
-_Last updated: December 9, 2026_
+_Last updated: December 17, 2026_
 
 This policy explains what data the StackPilot mobile application (the "App") uses, where it is kept and which third parties may access it. In short: the publisher collects no data through the App, which communicates directly with your Portainer instance.
 
@@ -23,11 +23,13 @@ To sign you in, the App stores in the device's secure keychain (Keychain on iOS,
 
 It also remembers which of these instances was open last, to reopen the App on it.
 
-It also stores there, for each instance you sign in to, the identifier of the last environment viewed, to reopen the App on it, and the names of the containers you marked as favorites in each environment, to list them on its overview. Your settings, such as the chosen refresh interval, appearance and language, are kept there too.
+It also stores there, for each instance you sign in to, the identifier of the last environment viewed, to reopen the App on it, and the names of the containers you marked as favorites in each environment, to list them on its overview. Your settings, such as the chosen refresh interval, appearance, language and whether the App is locked, are kept there too.
 
 The information read from your instance (environments, containers, stacks and their Compose files, images, volumes, networks, logs) is displayed without being stored: it stays in memory while you use the App, and is cleared when you sign out of that instance or close the App.
 
 This data only leaves the device to be sent directly to your Portainer instance.
+
+If you lock the App, unlocking it relies on the device's own Face ID, fingerprint or passcode check: the system performs it and only tells the App whether it succeeded. The App never receives or stores your biometric data or your passcode.
 
 ## 3. Retention period
 

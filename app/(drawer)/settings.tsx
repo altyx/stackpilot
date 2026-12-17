@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Linking, ScrollView, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LATEST_RELEASE } from '../../src/changelog';
@@ -6,12 +7,15 @@ import { Card } from '../../src/components/Card';
 import { SettingsChoiceRow } from '../../src/components/SettingsChoiceRow';
 import { SettingsNavRow } from '../../src/components/SettingsNavRow';
 import { SettingsSelect } from '../../src/components/SettingsSelect';
+import { SettingsToggleRow } from '../../src/components/SettingsToggleRow';
 import { Section } from '../../src/components/Section';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../src/auth/AuthContext';
 import type { TFunction } from 'i18next';
 import { LANGUAGES } from '../../src/i18n';
 import { SOURCE_CODE_URL } from '../../src/legal/publisher';
+import { RELOCK_AFTER_MS } from '../../src/lib/appLock';
+import { useAppLock } from '../../src/lock/AppLockContext';
 import { newIssueUrl } from '../../src/lib/support';
 import { useSettings } from '../../src/settings/SettingsContext';
 import { APPEARANCES, REFRESH_INTERVALS } from '../../src/settings/storage';
@@ -24,6 +28,19 @@ export default function SettingsScreen() {
   const { settings, update } = useSettings();
   const { servers } = useAuth();
   const router = useRouter();
+  const lock = useAppLock();
+  const [lockBusy, setLockBusy] = useState(false);
+
+  async function turnLockOn() {
+    setLockBusy(true);
+    const outcome = await lock.enable();
+    setLockBusy(false);
+    if (outcome === 'unavailable') {
+      Alert.alert(t('settings.lockUnavailable'), t('settings.lockUnavailableHint'));
+    } else if (outcome === 'failed') {
+      Alert.alert(t('settings.lockFailed'), t('settings.lockFailedHint'));
+    }
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -35,6 +52,20 @@ export default function SettingsScreen() {
             hint={t('servers.count', { count: servers.length })}
             first
             onPress={() => router.push('/servers')}
+          />
+        </Card>
+      </Section>
+
+      <Section title={t('settings.security')}>
+        <Card style={styles.card}>
+          <SettingsToggleRow
+            icon="finger-print-outline"
+            label={t('settings.lock')}
+            hint={t('settings.lockHint', { count: RELOCK_AFTER_MS / 1000 })}
+            value={settings.appLock}
+            disabled={lockBusy}
+            first
+            onChange={(next) => (next ? void turnLockOn() : lock.disable())}
           />
         </Card>
       </Section>

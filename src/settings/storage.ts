@@ -14,6 +14,8 @@ export interface Settings {
   appearance: Appearance;
   /** Language of the interface; English until the user picks another. */
   language: Language;
+  /** Whether opening the app asks for Face ID, a fingerprint or the device passcode. */
+  appLock: boolean;
 }
 
 export type Appearance = 'system' | 'light' | 'dark';
@@ -22,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   refreshIntervalMs: 15_000,
   appearance: 'system',
   language: 'en',
+  appLock: false,
 };
 
 export const APPEARANCES: readonly Appearance[] = ['system', 'light', 'dark'];
@@ -50,6 +53,7 @@ export async function loadSettings(): Promise<Settings> {
       refreshIntervalMs: interval !== undefined ? interval : DEFAULT_SETTINGS.refreshIntervalMs,
       appearance: appearance ?? DEFAULT_SETTINGS.appearance,
       language: language ? language.value : DEFAULT_SETTINGS.language,
+      appLock: typeof parsed.appLock === 'boolean' ? parsed.appLock : DEFAULT_SETTINGS.appLock,
     };
   } catch {
     return DEFAULT_SETTINGS;
