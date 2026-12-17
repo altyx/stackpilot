@@ -12,9 +12,13 @@ import { Button } from '../../../../src/components/Button';
 import { Card } from '../../../../src/components/Card';
 import { ConfirmSheet } from '../../../../src/components/ConfirmSheet';
 import { ContainerActionsSheet } from '../../../../src/components/ContainerActionsSheet';
+import { ContainerEnvCard } from '../../../../src/components/ContainerEnvCard';
 import { ContainerImageStatus } from '../../../../src/components/ContainerImageStatus';
+import { ContainerLabelsCard } from '../../../../src/components/ContainerLabelsCard';
 import { ContainerLogsSection } from '../../../../src/components/ContainerLogsSection';
+import { ContainerPortsCard } from '../../../../src/components/ContainerPortsCard';
 import { ErrorView } from '../../../../src/components/ErrorView';
+import { HealthLogCard } from '../../../../src/components/HealthLogCard';
 import { HeaderFavoriteButton } from '../../../../src/components/HeaderFavoriteButton';
 import { HeaderMenuButton } from '../../../../src/components/HeaderMenuButton';
 import { LiveStatsCard } from '../../../../src/components/LiveStatsCard';
@@ -269,8 +273,10 @@ export default function ContainerDetailScreen() {
           label={t('container.network')}
           value={Object.keys(data.NetworkSettings.Networks).join(', ') || '—'}
         />
-        <Row label={t('container.envVariables')} value={`${data.Config.Env?.length ?? 0}`} />
       </Card>
+
+      <HealthLogCard inspect={data} />
+      <ContainerPortsCard endpointId={id} inspect={data} />
 
       {data.Mounts.length > 0 ? (
         <Card>
@@ -284,6 +290,9 @@ export default function ContainerDetailScreen() {
           ))}
         </Card>
       ) : null}
+
+      <ContainerEnvCard env={data.Config.Env} />
+      <ContainerLabelsCard labels={data.Config.Labels} />
 
       <ContainerLogsSection endpointId={id} containerId={containerId} containerName={name} />
       <ConfirmSheet
