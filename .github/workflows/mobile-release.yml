@@ -30,10 +30,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # The previous commit is used to spot a version change, the tags to
-          # refuse republishing a version that already shipped.
+          # The previous commit is used to spot a version change. No
+          # `fetch-tags`: on a tag push, checkout then writes that tag twice in
+          # one fetch and git refuses ("Cannot fetch both"). Existing tags are
+          # looked up on the remote instead.
           fetch-depth: 2
-          fetch-tags: true
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -80,10 +81,21 @@ jobs:
               # A version already tagged has already been submitted: the
               # stores would reject the duplicate, and the Release would
               # overwrite the existing one.
-              if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-                echo "::error::Le tag v$version existe déjà : cette version est publiée. Bumpez à nouveau expo.version dans app.json."
-                exit 1
-              fi
+              # `--exit-code` returns 2 when the tag is missing: any other
+              # failure (network, auth) must stop here, not pass for "missing".
+              found=0
+              git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null || found=$?
+              case $found in
+                0)
+                  echo "::error::Le tag v$version existe déjà : cette version est publiée. Bumpez à nouveau expo.version dans app.json."
+                  exit 1
+                  ;;
+                2) ;;
+                *)
+                  echo "::error::Impossible de lister les tags du dépôt (git ls-remote : code $found)."
+                  exit 1
+                  ;;
+              esac
               track=production
               create_tag=true
               echo "::notice::Version $previous → $version : publication en production."
