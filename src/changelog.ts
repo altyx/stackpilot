@@ -20,8 +20,18 @@ export interface Release {
 export const CHANGELOG: readonly Release[] = [
   {
     version: '1.1.0',
-    date: 'October 29, 2026',
-    changes: ['New launch screen with the StackPilot logo'],
+    date: 'December 18, 2026',
+    changes: [
+      'Several Portainer servers, with a quick switch between them',
+      'Favorite containers on the overview',
+      'Live CPU and memory curves on the container screen',
+      'Environment variables, ports, labels and healthcheck runs of a container',
+      'Networks screen, and search in volumes and images',
+      'Lock the app with Face ID, a fingerprint or the passcode',
+      'Light theme, and French translation',
+      'A container stopped on purpose no longer triggers a crash alert',
+      'New launch screen with the StackPilot logo',
+    ],
   },
   {
     version: '1.0.0',

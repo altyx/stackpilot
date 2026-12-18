@@ -87,6 +87,23 @@ Ne relancez pas le run : un _Re-run_ garde le même numéro de build, que les
 stores refuseront. Et si le tag existe déjà, une nouvelle fusion sur cette même
 version est refusée dès la préparation : il faut alors bumper à nouveau.
 
+### Publier sans Android
+
+Google Play refuse les envois en production (`Precondition check failed`)
+tant que l'application n'a pas obtenu l'accès à la production, alors que la
+piste interne fonctionne déjà. Or une plateforme en **échec** bloque la GitHub
+Release, quand une plateforme **ignorée** ne la bloque pas.
+
+La variable de dépôt `ANDROID_PRODUCTION` (_Settings → Secrets and variables
+→ Actions → Variables_), réglée à `false`, fait ignorer le job Android des
+seules publications de production. Les builds de test continuent d'aller sur
+la piste interne. iOS part seul, et la Release l'indique
+(`iOS : success · Android : skipped`), sans bundle Android en pièce jointe.
+
+Cette version ne sortira alors jamais en production sur Google Play : la
+première version Android publiée sera la suivante. Une fois l'accès obtenu,
+supprimez la variable.
+
 ## Notes de version
 
 `src/changelog.ts` est la source unique : l'app les affiche dans Réglages ›
@@ -341,6 +358,11 @@ enabled readonly`** : `certificates` n'a pas encore été lancée, ou l'a été
 - **Le bundle est signé avec la clé de debug** : les secrets Android sont
   définis mais le plugin n'a pas modifié `build.gradle` ; vérifier que
   `./plugins/withAndroidReleaseSigning` figure dans `app.json`.
+- **`Precondition check failed`** à l'envoi Google Play en production :
+  l'application n'a pas encore l'accès à la production. Voir « Publier sans
+  Android ».
+- **Android ignoré en production** alors que les secrets sont là : la variable
+  `ANDROID_PRODUCTION` vaut `false`.
 - **`Package not found`** à l'envoi Google Play : le premier envoi manuel n'a
   pas été fait, ou le compte de service n'a pas accès à l'application.
 - **Numéro de build déjà utilisé** : un run a été relancé (_Re-run_), ce qui

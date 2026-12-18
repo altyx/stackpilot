@@ -116,16 +116,27 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           HAS_IOS: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_API_KEY_P8_BASE64 != '' && secrets.MATCH_PASSWORD != '' && secrets.MATCH_DEPLOY_KEY != '' }}
           HAS_ANDROID: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_ALIAS != '' && secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' && secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          ANDROID_PRODUCTION: ${{ vars.ANDROID_PRODUCTION }}
         run: |
+          android=$HAS_ANDROID
+          # Google Play refuses production uploads until the app has been
+          # granted production access, while the internal track already works.
+          # A failed platform blocks the GitHub Release, a skipped one doesn't:
+          # this switch lets iOS ship on its own in the meantime.
+          if [ "$TRACK" = production ] && [ "$ANDROID_PRODUCTION" = false ]; then
+            android=false
+            echo "::warning::Android ignoré en production : la variable ANDROID_PRODUCTION vaut false (voir docs/release.md)."
+          elif [ "$HAS_ANDROID" != true ]; then
+            echo "::warning::Android ignoré : secrets Google Play absents (voir docs/release.md)."
+          fi
           {
             echo "track=$TRACK"
             echo "build_number=$BUILD_NUMBER"
             echo "ios=$HAS_IOS"
-            echo "android=$HAS_ANDROID"
+            echo "android=$android"
           } >> "$GITHUB_OUTPUT"
           echo "::notice::Destination : $TRACK — build $BUILD_NUMBER"
           [ "$HAS_IOS" = true ] || echo "::warning::iOS ignoré : secrets Apple absents (voir docs/release.md)."
-          [ "$HAS_ANDROID" = true ] || echo "::warning::Android ignoré : secrets Google Play absents (voir docs/release.md)."
 
   ios:
     # For iOS, test and production are the same submission to App Store
