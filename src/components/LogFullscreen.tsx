@@ -3,6 +3,7 @@ import { FlatList, Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { LogLine } from '../lib/logs';
+import { useAppLocked } from '../lock/AppLockContext';
 import { createStyles } from '../theme';
 import { LogLineRow } from './LogLineRow';
 import { useStickToBottom } from './useStickToBottom';
@@ -36,11 +37,14 @@ export function LogFullscreen({
   const insets = useSafeAreaInsets();
   const list = useRef<FlatList<LogLine>>(null);
   const stick = useStickToBottom();
+  const locked = useAppLocked();
 
   return (
     <Modal
-      visible={visible}
-      animationType="slide"
+      // Drawn above the lock screen otherwise: back once the user unlocks.
+      visible={visible && !locked}
+      // Sliding out would show the logs above the lock screen for a moment.
+      animationType={locked ? 'none' : 'slide'}
       presentationStyle="fullScreen"
       onRequestClose={onClose}>
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>

@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { createStyles, useTheme } from '../theme';
+import { useAppLocked } from '../lock/AppLockContext';
 
 const OPEN_MS = 260;
 const CLOSE_MS = 200;
@@ -51,6 +52,8 @@ export function BottomSheet({ visible, onRequestClose, onClosed, children }: Bot
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // Drawn above the lock screen otherwise: back once the user unlocks.
+  const locked = useAppLocked();
   const [mounted, setMounted] = useState(visible);
   // Mounted during render as soon as `visible` flips: the modal exists on the
   // same pass that starts the opening animation. Unmounting waits for the
@@ -135,7 +138,7 @@ export function BottomSheet({ visible, onRequestClose, onClosed, children }: Bot
 
   return (
     <Modal
-      visible
+      visible={!locked}
       transparent
       animationType="none"
       statusBarTranslucent
