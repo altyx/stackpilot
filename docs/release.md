@@ -87,6 +87,18 @@ Ne relancez pas le run : un _Re-run_ garde le même numéro de build, que les
 stores refuseront. Et si le tag existe déjà, une nouvelle fusion sur cette même
 version est refusée dès la préparation : il faut alors bumper à nouveau.
 
+Le run d'un tag compile le commit tagué **avec le workflow de ce commit**. Si
+la correction, dans le workflow comme dans le code, a été fusionnée après la
+pose du tag, déplacez le tag sur `main`, sans quoi le run rejoue l'erreur :
+
+```bash
+git push origin :refs/tags/v1.0.0 && git tag -d v1.0.0
+```
+
+```bash
+git pull && git tag v1.0.0 && git push origin v1.0.0
+```
+
 ### Publier sans Android
 
 Google Play refuse les envois en production (`Precondition check failed`)
