@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
 import { QueryClient } from '@tanstack/react-query';
 import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import SettingsScreen from '../app/(drawer)/settings';
 import i18n from '../src/i18n';
@@ -83,6 +84,25 @@ describe('settings screen', () => {
       expect(LocalAuthentication.authenticateAsync).not.toHaveBeenCalled();
       expect(screen.getByRole('switch', { name: 'Lock the app' })).toHaveProp('value', false);
       expect(memory.get('app.settings') ?? '').not.toContain('"appLock":true');
+    });
+
+    it('stays off when the device refuses to store the choice', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      jest.mocked(LocalAuthentication.getEnrolledLevelAsync).mockResolvedValue(2);
+      jest.mocked(LocalAuthentication.authenticateAsync).mockResolvedValue({ success: true });
+      renderSettings();
+
+      const toggle = await screen.findByRole('switch', { name: 'Lock the app' });
+      jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keychain'));
+      fireEvent(toggle, 'valueChange', true);
+
+      await waitFor(() =>
+        expect(alert).toHaveBeenCalledWith(
+          'Lock not turned on',
+          "The setting couldn't be saved on this device. Try again.",
+        ),
+      );
+      expect(screen.getByRole('switch', { name: 'Lock the app' })).toHaveProp('value', false);
     });
   });
 });

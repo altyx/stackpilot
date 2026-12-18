@@ -537,6 +537,7 @@
     "lockFailedHint": "Couldn't confirm it's you. Try again.",
     "lockHint_one": "Asks for Face ID, a fingerprint or the device passcode when StackPilot opens, and after {{count}} second away",
     "lockHint_other": "Asks for Face ID, a fingerprint or the device passcode when StackPilot opens, and after {{count}} seconds away",
+    "lockNotSavedHint": "The setting couldn't be saved on this device. Try again.",
     "lockUnavailable": "No screen lock on this device",
     "lockUnavailableHint": "First set a passcode, Face ID or a fingerprint in the device settings.",
     "notifications": "Notifications",

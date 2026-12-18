@@ -39,6 +39,8 @@ export default function SettingsScreen() {
       Alert.alert(t('settings.lockUnavailable'), t('settings.lockUnavailableHint'));
     } else if (outcome === 'failed') {
       Alert.alert(t('settings.lockFailed'), t('settings.lockFailedHint'));
+    } else if (outcome === 'notSaved') {
+      Alert.alert(t('settings.lockFailed'), t('settings.lockNotSavedHint'));
     }
   }
 

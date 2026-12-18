@@ -17,8 +17,11 @@ import { shouldRelock, unlockOutcome, type UnlockOutcome } from '../lib/appLock'
 import { useSettings } from '../settings/SettingsContext';
 import { createStyles } from '../theme';
 
-/** What turning the lock on gave: it is only on once the user proved it works. */
-export type EnableOutcome = 'enabled' | 'unavailable' | 'cancelled' | 'failed';
+/**
+ * What turning the lock on gave: it is only on once the user proved it works
+ * and the choice is stored, or the next launch would skip the lock.
+ */
+export type EnableOutcome = 'enabled' | 'unavailable' | 'cancelled' | 'failed' | 'notSaved';
 
 interface AppLockState {
   /** Asks for Face ID, a fingerprint or the passcode, then turns the lock on. */
@@ -27,6 +30,8 @@ interface AppLockState {
 }
 
 const AppLockContext = createContext<AppLockState | null>(null);
+// Apart, with a default, so a sheet rendered on its own (in a test) needs no provider.
+const AppLockedContext = createContext(false);
 
 type Status = 'pending' | 'locked' | 'unlocked';
 
@@ -39,7 +44,7 @@ type Status = 'pending' | 'locked' | 'unlocked';
 export function AppLockProvider({ children }: { children: ReactNode }) {
   const styles = useStyles();
   const { t } = useTranslation();
-  const { settings, loaded, update } = useSettings();
+  const { settings, loaded, update, persist } = useSettings();
   const enabled = settings.appLock;
   const appState = useAppStateStatus();
 
@@ -101,7 +106,10 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     if (busy.current) return;
     setPrompted(true);
     setError(null);
-    const outcome = await authenticate(t('lock.prompt'));
+    let outcome = await authenticate(t('lock.prompt'));
+    // Android also reports a busy sensor or a missing activity as
+    // unavailable: only a device with no lock at all lets the user through.
+    if (outcome === 'unavailable' && !(await hasNoScreenLock())) outcome = 'failed';
     if (outcome === 'unlocked' || outcome === 'unavailable') {
       setStatus('unlocked');
       backgroundedAt.current = null;
@@ -121,22 +129,18 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
 
   const enable = useCallback(async (): Promise<EnableOutcome> => {
     if (busy.current) return 'cancelled';
-    const level = await LocalAuthentication.getEnrolledLevelAsync().catch(
-      () => LocalAuthentication.SecurityLevel.NONE,
-    );
-    if (level === LocalAuthentication.SecurityLevel.NONE) return 'unavailable';
+    if (await hasNoScreenLock()) return 'unavailable';
     const outcome = await authenticate(t('lock.enablePrompt'));
-    switch (outcome) {
-      case 'unlocked':
-        update({ appLock: true });
-        return 'enabled';
-      case 'unavailable':
-      case 'cancelled':
-        return outcome;
-      default:
-        return 'failed';
+    if (outcome === 'cancelled') return 'cancelled';
+    if (outcome !== 'unlocked') return 'failed';
+    try {
+      await persist({ appLock: true });
+      return 'enabled';
+    } catch {
+      update({ appLock: false });
+      return 'notSaved';
     }
-  }, [authenticate, t, update]);
+  }, [authenticate, t, update, persist]);
 
   const disable = useCallback(() => update({ appLock: false }), [update]);
 
@@ -149,12 +153,14 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppLockContext.Provider value={value}>
-      <View
-        style={styles.root}
-        accessibilityElementsHidden={locked}
-        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
-        {children}
-      </View>
+      <AppLockedContext.Provider value={locked}>
+        <View
+          style={styles.root}
+          accessibilityElementsHidden={locked || covered}
+          importantForAccessibility={locked || covered ? 'no-hide-descendants' : 'auto'}>
+          {children}
+        </View>
+      </AppLockedContext.Provider>
       {locked ? (
         <LockScreen
           busy={authenticating}
@@ -169,10 +175,24 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Whether the lock screen is up. A `Modal` is drawn by the system above the
+ * whole app, lock screen included: sheets hide themselves while this is true.
+ */
+export function useAppLocked(): boolean {
+  return useContext(AppLockedContext);
+}
+
 export function useAppLock(): AppLockState {
   const ctx = useContext(AppLockContext);
   if (!ctx) throw new Error('useAppLock must be used within <AppLockProvider>.');
   return ctx;
+}
+
+/** Whether the device has neither biometrics nor a passcode; unknown counts as no. */
+async function hasNoScreenLock(): Promise<boolean> {
+  const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => null);
+  return level === LocalAuthentication.SecurityLevel.NONE;
 }
 
 const useStyles = createStyles((theme) => ({

@@ -569,6 +569,7 @@
     "lockHint_many": "Demande Face ID, une empreinte ou le code de l’appareil à l’ouverture de StackPilot, et après {{count}} secondes d’absence",
     "lockHint_one": "Demande Face ID, une empreinte ou le code de l’appareil à l’ouverture de StackPilot, et après {{count}} seconde d’absence",
     "lockHint_other": "Demande Face ID, une empreinte ou le code de l’appareil à l’ouverture de StackPilot, et après {{count}} secondes d’absence",
+    "lockNotSavedHint": "Le réglage n’a pas pu être enregistré sur l’appareil. Réessayez.",
     "lockUnavailable": "Aucun verrouillage sur cet appareil",
     "lockUnavailableHint": "Réglez d’abord un code, Face ID ou une empreinte dans les réglages de l’appareil.",
     "notifications": "Notifications",

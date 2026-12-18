@@ -1,6 +1,7 @@
 import { AppState, Text, type AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { BottomSheet } from '../components/BottomSheet';
 import { ThemeProvider } from '../components/ThemeProvider';
 import { RELOCK_AFTER_MS } from '../lib/appLock';
 import { SettingsProvider } from '../settings/SettingsContext';
@@ -21,6 +22,7 @@ jest.mock('expo-local-authentication', () => ({
 }));
 
 const authenticate = jest.mocked(LocalAuthentication.authenticateAsync);
+const enrolledLevel = jest.mocked(LocalAuthentication.getEnrolledLevelAsync);
 
 let listeners: ((state: AppStateStatus) => void)[] = [];
 
@@ -71,13 +73,16 @@ async function flushPrompt() {
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 }
 
-function renderApp({ locked }: { locked: boolean }) {
+function renderApp({ locked, sheet = false }: { locked: boolean; sheet?: boolean }) {
   memory.set('app.settings', JSON.stringify({ appLock: locked }));
   render(
     <SettingsProvider>
       <ThemeProvider>
         <AppLockProvider>
           <Text>Containers</Text>
+          <BottomSheet visible={sheet} onRequestClose={() => {}}>
+            <Text>Delete this container?</Text>
+          </BottomSheet>
         </AppLockProvider>
       </ThemeProvider>
     </SettingsProvider>,
@@ -143,8 +148,34 @@ describe('AppLockProvider', () => {
     renderApp({ locked: true });
     await screen.findByText('StackPilot is locked');
     await flushPrompt();
+    enrolledLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.NONE);
     await answer({ success: false, error: 'passcode_not_set' });
     expect(screen.getByText('Containers')).toBeOnTheScreen();
+  });
+
+  it('stays locked when the sensor is only unavailable for now', async () => {
+    const answer = nextPrompt();
+    renderApp({ locked: true });
+    await screen.findByText('StackPilot is locked');
+    await flushPrompt();
+    // Android reports a busy sensor this way, while the device keeps its PIN.
+    enrolledLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.BIOMETRIC_STRONG);
+    await answer({ success: false, error: 'not_available' });
+    expect(screen.getByText('StackPilot is locked')).toBeOnTheScreen();
+    expect(screen.getByText("Couldn't confirm it's you. Try again.")).toBeOnTheScreen();
+  });
+
+  it('keeps an open sheet off the lock screen until unlocked', async () => {
+    const answer = nextPrompt();
+    renderApp({ locked: true, sheet: true });
+    await screen.findByText('StackPilot is locked');
+    // A modal sits above everything: hidden, not merely covered.
+    expect(
+      screen.queryByText('Delete this container?', { includeHiddenElements: true }),
+    ).toBeNull();
+    await flushPrompt();
+    await answer({ success: true });
+    expect(screen.getByText('Delete this container?')).toBeOnTheScreen();
   });
 
   it('locks again only after a long enough time in the background', async () => {
