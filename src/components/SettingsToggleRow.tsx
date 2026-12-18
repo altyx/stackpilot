@@ -28,7 +28,11 @@ export function SettingsToggleRow({
   return (
     <View style={[styles.row, !first && styles.rowDivided]}>
       <Ionicons name={icon} size={20} color={theme.colors.accent} />
-      <View style={styles.rowText}>
+      {/* The switch carries the label and hint: read once, not twice. */}
+      <View
+        style={styles.rowText}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
         <Text style={styles.rowLabel}>{label}</Text>
         {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
       </View>

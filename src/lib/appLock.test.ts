@@ -1,10 +1,27 @@
 import { RELOCK_AFTER_MS, shouldRelock, unlockOutcome } from './appLock';
 
 describe('shouldRelock', () => {
+  const left = { wall: 1_000_000, uptime: 5_000 };
+  const after = (wall: number, uptime: number) => ({
+    wall: left.wall + wall,
+    uptime: left.uptime + uptime,
+  });
+
   it('relocks only after the grace period in the background', () => {
-    expect(shouldRelock(null, 1_000_000)).toBe(false);
-    expect(shouldRelock(1_000_000, 1_000_000 + RELOCK_AFTER_MS - 1)).toBe(false);
-    expect(shouldRelock(1_000_000, 1_000_000 + RELOCK_AFTER_MS)).toBe(true);
+    expect(shouldRelock(null, after(RELOCK_AFTER_MS, RELOCK_AFTER_MS))).toBe(false);
+    expect(shouldRelock(left, after(RELOCK_AFTER_MS - 1, RELOCK_AFTER_MS - 1))).toBe(false);
+    expect(shouldRelock(left, after(RELOCK_AFTER_MS, RELOCK_AFTER_MS))).toBe(true);
+  });
+
+  it('counts the time the device slept, which the uptime clock may skip', () => {
+    expect(shouldRelock(left, after(10 * 60_000, 1_000))).toBe(true);
+  });
+
+  it('is not fooled by a wall clock set back', () => {
+    // Set back just enough to look recent: the uptime clock still saw an hour.
+    expect(shouldRelock(left, after(5_000, 60 * 60_000))).toBe(true);
+    // Set back past the moment the app was left.
+    expect(shouldRelock(left, after(-60_000, 1_000))).toBe(true);
   });
 });
 

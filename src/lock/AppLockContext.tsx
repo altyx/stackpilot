@@ -8,12 +8,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useTranslation } from 'react-i18next';
 import { LockScreen } from '../components/LockScreen';
 import { useAppStateStatus } from '../components/useAppStateStatus';
-import { shouldRelock, unlockOutcome, type UnlockOutcome } from '../lib/appLock';
+import { now, shouldRelock, unlockOutcome, type Instant, type UnlockOutcome } from '../lib/appLock';
 import { useSettings } from '../settings/SettingsContext';
 import { createStyles } from '../theme';
 
@@ -55,7 +55,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const [authenticating, setAuthenticating] = useState(false);
   const [error, setError] = useState<'lockout' | 'failed' | null>(null);
   const busy = useRef(false);
-  const backgroundedAt = useRef<number | null>(null);
+  const backgroundedAt = useRef<Instant | null>(null);
 
   // Settings are read from the keychain once: until then, nothing says
   // whether the app may show.
@@ -67,9 +67,11 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
       if (next === 'background') {
         // The device passcode screen on Android is another activity: going
         // there mustn't count as leaving the app.
-        if (!busy.current) backgroundedAt.current = Date.now();
+        if (!busy.current) backgroundedAt.current = now();
       } else if (next === 'active') {
-        if (shouldRelock(backgroundedAt.current, Date.now())) {
+        if (shouldRelock(backgroundedAt.current, now())) {
+          // A field focused before leaving would still take typing.
+          Keyboard.dismiss();
           setStatus('locked');
           setPrompted(false);
           setError(null);
@@ -79,6 +81,15 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.remove();
   }, [enabled]);
+
+  // Android's Back would reach the screens under the lock: pop one, close the
+  // drawer, and unlocking would no longer land where the user left off.
+  const shut = status !== 'unlocked';
+  useEffect(() => {
+    if (!shut) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [shut]);
 
   const authenticate = useCallback(
     async (promptMessage: string): Promise<UnlockOutcome> => {

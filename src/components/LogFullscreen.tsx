@@ -43,7 +43,8 @@ export function LogFullscreen({
     <Modal
       // Drawn above the lock screen otherwise: back once the user unlocks.
       visible={visible && !locked}
-      animationType="slide"
+      // Sliding out would show the logs above the lock screen for a moment.
+      animationType={locked ? 'none' : 'slide'}
       presentationStyle="fullScreen"
       onRequestClose={onClose}>
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>

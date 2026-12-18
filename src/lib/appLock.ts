@@ -7,9 +7,29 @@ import type { LocalAuthenticationResult } from 'expo-local-authentication';
  */
 export const RELOCK_AFTER_MS = 30_000;
 
-/** Whether the app, back in the foreground, must ask to be unlocked again. */
-export function shouldRelock(backgroundedAt: number | null, now: number): boolean {
-  return backgroundedAt !== null && now - backgroundedAt >= RELOCK_AFTER_MS;
+/**
+ * A moment read on two clocks. The wall clock keeps counting while the device
+ * sleeps, but anyone holding the unlocked device can set it back; the uptime
+ * clock can't be set, but may pause while the device sleeps.
+ */
+export interface Instant {
+  wall: number;
+  uptime: number;
+}
+
+export function now(): Instant {
+  return { wall: Date.now(), uptime: performance.now() };
+}
+
+/**
+ * Whether the app, back in the foreground, must ask to be unlocked again:
+ * either clock past the grace period is enough, and a wall clock running
+ * backwards counts as tampering.
+ */
+export function shouldRelock(left: Instant | null, back: Instant): boolean {
+  if (left === null) return false;
+  const wall = back.wall - left.wall;
+  return wall < 0 || wall >= RELOCK_AFTER_MS || back.uptime - left.uptime >= RELOCK_AFTER_MS;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { AppState, Text, type AppStateStatus } from 'react-native';
+import { AppState, BackHandler, Text, type AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheet } from '../components/BottomSheet';
@@ -180,6 +180,8 @@ describe('AppLockProvider', () => {
 
   it('locks again only after a long enough time in the background', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    // The uptime clock stands still: only the wall clock tells the time away.
+    jest.spyOn(performance, 'now').mockReturnValue(0);
     const first = nextPrompt();
     renderApp({ locked: true });
     await screen.findByText('StackPilot is locked');
@@ -200,5 +202,23 @@ describe('AppLockProvider', () => {
     await second({ success: true });
     expect(screen.getByText('Containers')).toBeOnTheScreen();
     expect(authenticate).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps Android Back from reaching the screens under the lock', async () => {
+    const answer = nextPrompt();
+    type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
+    const handlers: BackListener[] = [];
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.push(handler);
+      return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+    });
+    renderApp({ locked: true });
+    await screen.findByText('StackPilot is locked');
+    const press: Parameters<BackListener>[0] = { type: 'hardwareBackPress', timeStamp: 0 };
+    expect(handlers.map((handler) => handler(press))).toEqual([true]);
+
+    await flushPrompt();
+    await answer({ success: true });
+    expect(handlers).toEqual([]);
   });
 });

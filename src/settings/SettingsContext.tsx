@@ -35,6 +35,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const current = useRef(settings);
   const changed = useRef(false);
+  // Each write stores the whole snapshot: queued, so a slow earlier one can't
+  // land last and undo a later choice, the app lock included.
+  const writes = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +59,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const next = { ...current.current, ...patch };
     current.current = next;
     setSettings(next);
-    return saveSettings(next);
+    const write = writes.current.catch(() => {}).then(() => saveSettings(next));
+    writes.current = write;
+    return write;
   }, []);
 
   const update = useCallback(
