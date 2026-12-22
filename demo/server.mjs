@@ -267,6 +267,127 @@ const statusOf = (c) => {
   return `Exited (${c.exitCode}) ${since(c.finishedAt ?? NOW - 2 * 3_600_000)} ago`;
 };
 
+// ------------------------------------------------------------ networks
+// The stacks' own, then `minecraft_default`, left by a stopped stack.
+const NETWORKS = [
+  ['bridge', 'bridge', '172.17.0'],
+  ['host', 'host', null],
+  ['none', 'null', null],
+  ['proxy', 'bridge', '172.18.0'],
+  ['traefik_default', 'bridge', '172.19.0'],
+  ['immich_default', 'bridge', '172.20.0'],
+  ['nextcloud_default', 'bridge', '172.21.0'],
+  ['monitoring_default', 'bridge', '172.22.0'],
+  ['vaultwarden_default', 'bridge', '172.23.0'],
+  ['home-assistant_default', 'bridge', '172.24.0'],
+  ['paperless_default', 'bridge', '172.25.0'],
+  ['minecraft_default', 'bridge', '172.26.0'],
+].map(([name, driver, prefix]) => ({
+  prefix,
+  summary: {
+    Id: hex(`network-${name}`),
+    Name: name,
+    Driver: driver,
+    Scope: 'local',
+    Created: iso(NOW - 90 * DAY),
+    Internal: false,
+    Attachable: name === 'proxy',
+    Ingress: false,
+    EnableIPv6: false,
+    IPAM: {
+      Driver: 'default',
+      Config: prefix ? [{ Subnet: `${prefix}.0/16`, Gateway: `${prefix}.1` }] : [],
+    },
+    Labels: name.endsWith('_default')
+      ? {
+          'com.docker.compose.network': 'default',
+          'com.docker.compose.project': name.replace('_default', ''),
+        }
+      : {},
+  },
+}));
+
+// Behind the reverse proxy, on top of their stack's own network.
+const PROXIED = new Set([
+  'traefik',
+  'immich-server',
+  'nextcloud-app',
+  'grafana',
+  'vaultwarden',
+  'paperless-webserver',
+]);
+const networksOf = (c) =>
+  Object.fromEntries(
+    [c.stack ? `${c.stack}_default` : 'bridge', ...(PROXIED.has(c.name) ? ['proxy'] : [])].map(
+      (name) => {
+        const { prefix, summary } = NETWORKS.find((n) => n.summary.Name === name);
+        const host = 2 + CONTAINERS.indexOf(c);
+        return [
+          name,
+          {
+            NetworkID: summary.Id,
+            IPAddress: running(c) ? `${prefix}.${host}` : '',
+            Gateway: running(c) ? `${prefix}.1` : '',
+          },
+        ];
+      },
+    ),
+  );
+
+// --------------------------------------------------------------- ports
+// Container port to host port, `null` when only exposed.
+const PORTS = {
+  traefik: { '80/tcp': 80, '443/tcp': 443 },
+  'immich-server': { '2283/tcp': 2283 },
+  'immich-machine-learning': { '3003/tcp': null },
+  'immich-postgres': { '5432/tcp': null },
+  'immich-redis': { '6379/tcp': null },
+  'nextcloud-app': { '80/tcp': 8080 },
+  'nextcloud-db': { '3306/tcp': null },
+  grafana: { '3000/tcp': 3000 },
+  prometheus: { '9090/tcp': 9090 },
+  'node-exporter': { '9100/tcp': null },
+  cadvisor: { '8080/tcp': null },
+  vaultwarden: { '80/tcp': 8222 },
+  homeassistant: { '8123/tcp': 8123 },
+  mosquitto: { '1883/tcp': 1883 },
+  'paperless-webserver': { '8000/tcp': 8010 },
+  'paperless-broker': { '6379/tcp': null },
+  portainer: { '9443/tcp': 9443 },
+  'uptime-kuma': { '3001/tcp': 3001 },
+};
+const portsOf = (c) => Object.entries(PORTS[c.name] ?? {});
+const bindingsOf = (c) =>
+  Object.fromEntries(
+    portsOf(c).map(([key, host]) => [
+      key,
+      host === null ? null : [{ HostIp: '0.0.0.0', HostPort: String(host) }],
+    ]),
+  );
+
+// --------------------------------------------------------- healthchecks
+const HEALTH_OUTPUT = {
+  'immich-server': '{"res":"pong"}',
+  'immich-machine-learning': 'pong',
+  'immich-postgres': '/var/run/postgresql:5432 - accepting connections',
+  'immich-redis': 'PONG',
+  'paperless-broker': 'PONG',
+  traefik: 'OK: http://:8080/ping',
+};
+// Docker keeps the last five runs, oldest first, one every 30 seconds.
+const healthLogOf = (c) => {
+  const last = Math.floor(Date.now() / 30_000) * 30_000;
+  return [4, 3, 2, 1, 0]
+    .map((back) => last - back * 30_000)
+    .filter((start) => start >= c.startedAt)
+    .map((start) => ({
+      Start: iso(start),
+      End: iso(start + 84),
+      ExitCode: 0,
+      Output: `${HEALTH_OUTPUT[c.name] ?? 'OK'}\n`,
+    }));
+};
+
 const labelsOf = (c) =>
   c.stack
     ? {
@@ -292,9 +413,19 @@ const summary = (c) => ({
   Created: unix(c.created),
   State: c.state,
   Status: statusOf(c),
-  Ports: [],
+  Ports: running(c)
+    ? portsOf(c).map(([key, host]) => {
+        const [port, type] = key.split('/');
+        return {
+          PrivatePort: Number(port),
+          Type: type,
+          ...(host === null ? {} : { IP: '0.0.0.0', PublicPort: host }),
+        };
+      })
+    : [],
   Labels: labelsOf(c),
   Mounts: mountsOf(c),
+  NetworkSettings: { Networks: networksOf(c) },
 });
 
 const ENV = {
@@ -322,7 +453,9 @@ const inspect = (c) => ({
     ExitCode: running(c) ? 0 : c.exitCode,
     StartedAt: iso(c.startedAt),
     FinishedAt: running(c) ? '0001-01-01T00:00:00Z' : iso(c.finishedAt ?? NOW - 2 * 3_600_000),
-    ...(c.health && running(c) ? { Health: { Status: c.health, FailingStreak: 0 } } : {}),
+    ...(c.health && running(c)
+      ? { Health: { Status: c.health, FailingStreak: 0, Log: healthLogOf(c) } }
+      : {}),
   },
   Config: {
     Image: c.image,
@@ -332,8 +465,10 @@ const inspect = (c) => ({
     ],
     Cmd: null,
     Labels: labelsOf(c),
+    ExposedPorts: Object.fromEntries(portsOf(c).map(([key]) => [key, {}])),
   },
   HostConfig: {
+    PortBindings: Object.fromEntries(Object.entries(bindingsOf(c)).filter(([, b]) => b)),
     RestartPolicy: {
       Name: c.initial === 'running' ? 'unless-stopped' : 'no',
       MaximumRetryCount: 0,
@@ -342,35 +477,24 @@ const inspect = (c) => ({
   },
   Mounts: mountsOf(c),
   NetworkSettings: {
-    Networks: Object.fromEntries(
-      [
-        c.stack ? `${c.stack}_default` : 'bridge',
-        ...([
-          'immich-server',
-          'nextcloud-app',
-          'grafana',
-          'vaultwarden',
-          'paperless-webserver',
-        ].includes(c.name)
-          ? ['proxy']
-          : []),
-      ].map((n, i) => [
-        n,
-        {
-          IPAddress: `172.${18 + i}.0.${(c.id.charCodeAt(0) % 200) + 2}`,
-          Gateway: `172.${18 + i}.0.1`,
-        },
-      ]),
-    ),
+    Networks: networksOf(c),
+    Ports: running(c) ? bindingsOf(c) : {},
   },
   IsPortainer: c.portainer === true,
 });
 
 // Two readings a second apart, as `docker stats --no-stream` makes them.
 const CORES = 8;
+// Usage drifts around each container's figure, so that the live curves move;
+// the phase keeps two containers from rising and falling together.
+const drift = (c, slow, fast) => {
+  const t = Date.now() / 1000 + (Number.parseInt(c.id.slice(0, 4), 16) % 300);
+  return 1 + slow * Math.sin(t / 13) + fast * Math.sin(t / 3.7);
+};
 const stats = (c) => {
+  const mem = (c.mem ?? 10) * drift(c, 0.03, 0.01);
   const systemDelta = 1_000_000_000 * CORES;
-  const cpuDelta = Math.round(((c.cpu ?? 0) / 100 / CORES) * systemDelta);
+  const cpuDelta = Math.round((((c.cpu ?? 0) * drift(c, 0.25, 0.15)) / 100 / CORES) * systemDelta);
   return {
     cpu_stats: {
       cpu_usage: { total_usage: 9_000_000_000 + cpuDelta },
@@ -383,9 +507,9 @@ const stats = (c) => {
       online_cpus: CORES,
     },
     memory_stats: {
-      usage: Math.round((c.mem ?? 10) * 1.12 * MB),
+      usage: Math.round(mem * 1.12 * MB),
       limit: 32 * GB,
-      stats: { inactive_file: Math.round((c.mem ?? 10) * 0.12 * MB) },
+      stats: { inactive_file: Math.round(mem * 0.12 * MB) },
     },
   };
 };
@@ -760,6 +884,7 @@ function route(method, path, query, body) {
   const docker = m[2];
   if (docker === '/containers/json') return local ? containers().map(summary) : [];
   if (docker === '/images/json') return local ? images() : [];
+  if (docker === '/networks') return local ? NETWORKS.map((n) => n.summary) : [];
   if (docker === '/volumes') {
     return { Volumes: local ? volumes().map((v) => v.summary) : [], Warnings: null };
   }

@@ -14,6 +14,8 @@ import stacks from '../../../docs/screenshot/iphone/05-stacks.png';
 import stack from '../../../docs/screenshot/iphone/06-stack.png';
 import images from '../../../docs/screenshot/iphone/07-images.png';
 import volumes from '../../../docs/screenshot/iphone/08-volumes.png';
+import networks from '../../../docs/screenshot/iphone/10-networks.png';
+import light from '../../../docs/screenshot/iphone/11-overview-light.png';
 
 // The second half of the tagline gets the gradient.
 const taglineBreak = SITE.tagline.indexOf(',') + 1;
@@ -31,8 +33,8 @@ const spotlights = [
   {
     eyebrow: 'Containers',
     title: 'Every container, one tap away',
-    text: 'Browse them grouped by stack, search and filter. Start, stop, restart, pause, kill, delete or update a container to the latest version of its image.',
-    points: ['Grouped by stack', 'Image update badges', 'Search and filters'],
+    text: 'Browse them grouped by stack, search and filter. Start, stop, restart, pause, kill, delete or update a container to the latest version of its image. Open one to watch its CPU and memory live, and to read its environment variables, ports, labels and healthcheck runs.',
+    points: ['Grouped by stack', 'Image update badges', 'Live CPU and memory curves'],
     shot: { src: containers, alt: 'Containers grouped by stack, with image update badges' },
   },
   {
@@ -58,26 +60,43 @@ const features = [
     text: 'Each environment opens on an overview: unhealthy or crashed containers, CPU and memory use, Docker disk usage and pending image updates.',
   },
   {
+    icon: 'server',
+    title: 'All your Portainer servers',
+    text: 'Sign in to several Portainer instances and switch between them in a couple of taps. Each one keeps its own token, favorites and last environment.',
+  },
+  {
+    icon: 'star',
+    title: 'Favorites',
+    text: 'Pin the containers you check most to the overview of their environment. They stay there when a container is updated or recreated.',
+  },
+  {
     icon: 'disk',
-    title: 'Images and volumes',
-    text: 'See what is in use and how much space you can reclaim, then clean up unused images and orphaned volumes in one go.',
+    title: 'Images, volumes and networks',
+    text: 'Search them, see what is in use and how much space you can reclaim, then clean up unused images and orphaned volumes in one go.',
   },
   {
     icon: 'bell',
     title: 'Alerts',
-    text: 'Get a push notification when a container crashes, turns unhealthy or runs out of memory, through a small service you run next to Portainer.',
+    text: 'Get a push notification when a container crashes, turns unhealthy or runs out of memory, through a small service you run next to Portainer. Stopping one on purpose stays quiet.',
+  },
+  {
+    icon: 'sun',
+    title: 'Light or dark, English or French',
+    text: 'Follow the appearance of your device or pick a theme, and use the app in the language you prefer.',
   },
 ] as const;
 
 const gallery = [
-  { src: overview, alt: 'Environment overview: what needs attention, counts, resources' },
+  { src: overview, alt: 'Environment overview: what needs attention, favorites, counts' },
   { src: containers, alt: 'Containers grouped by stack, with image update badges' },
-  { src: container, alt: 'Container detail, actions and live logs' },
+  { src: container, alt: 'Container detail: actions, live CPU and memory curves' },
   { src: logs, alt: 'Full-screen logs with timestamps' },
   { src: stacks, alt: 'Stacks managed by Portainer and external ones' },
   { src: stack, alt: 'Stack detail with Git deployment and environment variables' },
   { src: images, alt: 'Images: usage, untagged images and available updates' },
   { src: volumes, alt: 'Volumes: usage, sizes and reclaimable space' },
+  { src: networks, alt: 'Networks with their subnets and attached containers' },
+  { src: light, alt: 'Environment overview in the light theme' },
 ];
 
 const requirements = [
@@ -204,6 +223,10 @@ const requirements = [
           {SITE.name} talks directly to your Portainer instance: no {SITE.name} server, no account,
           no tracking. Your credentials stay in your device's secure keychain, and every action runs
           with the permissions of your Portainer user, nothing more.
+        </p>
+        <p>
+          Lock the app with Face ID, a fingerprint or your device passcode. The system does the
+          check: {SITE.name} never sees your biometric data or your passcode.
         </p>
         <p>
           Reach Portainer on your local network, through a VPN such as Tailscale or WireGuard, or
