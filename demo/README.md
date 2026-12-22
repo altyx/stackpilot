@@ -1,7 +1,8 @@
 # Demo Portainer
 
 A fake Portainer API serving a fictional homelab: 20 containers in 7 stacks,
-images with available updates, unused volumes, a second and third environment.
+images with available updates, unused volumes, networks, published ports, CPU
+and memory use that drifts over time, a second and third environment.
 It answers every route StackPilot calls, with the shapes of
 [`src/api/types.ts`](../src/api/types.ts), and nothing else.
 

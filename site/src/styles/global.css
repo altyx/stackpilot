@@ -624,7 +624,7 @@ a.store:hover {
 
 .features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -657,12 +657,12 @@ a.store:hover {
   color: var(--accent);
 }
 
-.card:nth-child(2) .card__icon {
+.card:nth-child(3n + 2) .card__icon {
   background: rgba(45, 212, 191, 0.14);
   color: var(--teal);
 }
 
-.card:nth-child(3) .card__icon {
+.card:nth-child(3n) .card__icon {
   background: rgba(163, 113, 247, 0.16);
   color: var(--violet);
 }
