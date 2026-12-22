@@ -158,7 +158,10 @@ jobs:
     name: iOS → App Store Connect
     needs: prepare
     if: needs.prepare.outputs.ios == 'true'
-    runs-on: macos-26
+    # App Store Connect refuses builds made with an SDK older than iOS 27
+    # (ITMS-90725). The macos-26 image stops at Xcode 26; Xcode 27 lives on
+    # its own image.
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       CI: 1
@@ -168,6 +171,16 @@ jobs:
       LC_ALL: en_US.UTF-8
       LANG: en_US.UTF-8
     steps:
+      # Fails here rather than after a full build that Apple would reject,
+      # should the image's default Xcode ever fall below 27.
+      - name: Vérifier la version de Xcode
+        run: |
+          xcodebuild -version
+          major=$(xcodebuild -version | sed -n 's/^Xcode \([0-9]*\).*/\1/p')
+          if [ "${major:-0}" -lt 27 ]; then
+            echo "::error::Xcode $major : App Store Connect exige le SDK iOS 27 (Xcode 27 ou plus)."
+            exit 1
+          fi
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:

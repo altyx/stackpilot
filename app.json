@@ -54,6 +54,14 @@
           "color": "#0ba5ec"
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ],
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withUserCertificates"
     ],
