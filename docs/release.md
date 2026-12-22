@@ -7,6 +7,14 @@ fastlane, qui pilote `xcodebuild`, sur un runner macOS, la compilation Android
 avec Gradle sur un runner Linux, et les envois passent par les API d'Apple et
 de Google.
 
+App Store Connect n'accepte que les builds faits avec le SDK iOS 27 ou plus
+(erreur `ITMS-90725`) : le job iOS tourne sur l'image `xcode-27` de GitHub,
+l'image `macos-26` s'arrêtant à Xcode 26, et refuse de démarrer si son Xcode
+par défaut est plus ancien. Le SDK iOS 27 impose aussi le cycle de vie UIKit
+par scènes, qu'Expo SDK 57 n'active que sur demande : c'est le rôle de
+`enableSceneSupport` d'`expo-build-properties` dans `app.json`, à retirer en
+passant au SDK 58, qui l'active de lui-même.
+
 ## Déclencheurs
 
 | Événement                                       | Destination                                                 |
